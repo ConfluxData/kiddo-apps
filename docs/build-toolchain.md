@@ -19,3 +19,5 @@ Wrapper SHA-256: `81a82aaea5abcc8ff68b3dfcb58b3c3c429378efd98e7433460610fecd7ae4
 Distribution SHA-256: `20f1b1176237254a6fc204d8434196fa11a4cfb387567519c61556e8710aed78`.
 
 No models, translation SDKs, TTS engines or additional service terms are involved in this build smoke test.
+
+Android SDK setup is explicit: [android-actions/setup-android](https://github.com/android-actions/setup-android) v3 at `9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407` (MIT), command-line tools build `12266719` (16.0). No reliance on a runner having sdkmanager on PATH. All SDK installation occurs inside CI.
