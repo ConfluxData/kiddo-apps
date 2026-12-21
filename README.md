@@ -27,9 +27,11 @@ No Play Store account, listing or publication is needed for direct APK testing. 
 
 ## Validation status
 
-In-app setup **build, 15 unit tests and lint PASS** in [CI 50817179353](https://github.com/ConfluxData/kiddo-apps/actions/runs/50817179353) at `0d6819b` (2026-12-21, job 3m37s). [Download the updated APK](https://github.com/ConfluxData/kiddo-apps/actions/runs/50817179353/artifacts/17444342487), three-day retention. APK 33,716,432 bytes; downloaded checksum and ZIP integrity passed. INTERNET permission is present for explicit parent-started model setup; no story idea/text is sent.
+Generation diagnostics **build, 15 unit tests, lint and native optimization checks PASS** in [CI 50821592918](https://github.com/ConfluxData/kiddo-apps/actions/runs/50821592918) at `6b824d5` (2026-12-21, job 3m47s). [Download the updated APK](https://github.com/ConfluxData/kiddo-apps/actions/runs/50821592918/artifacts/17445364168), three-day retention. APK 30,654,792 bytes; downloaded checksum/ZIP integrity and effective `-O3` compiler flags passed. INTERNET permission is present for explicit parent-started model setup; no story idea/text is sent.
 
-Actual phone download and physical inference are **NOT RUN** until tested on the phone. A green workflow proves the build and fixture tests, not download behavior on the device, model speed or story quality. Future builds appear under the Actions link above.
+This version keeps the screen awake while busy and shows generation phase, elapsed seconds and actual token count. It distinguishes native timeout, cancellation, working-memory allocation, context and other decode failures. The three-minute limit requests cancellation; stopping may take longer while native work unwinds. Manual screen locking/backgrounding still cancels this foreground lab.
+
+The previous phone attempt exceeded three minutes and returned a generic decode failure with the screen on and no user cancellation. Its cause is unconfirmed. The updated build's physical speed, progress, cancellation and story quality need phone validation. A green workflow proves build/fixture/compiler checks, not successful inference. Future builds appear under the Actions link above.
 
 ## Build provenance
 
