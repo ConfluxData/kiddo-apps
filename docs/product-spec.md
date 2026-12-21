@@ -15,14 +15,15 @@ Status: planned product, following the user-accepted local story PoC. These 2026
 - Each profile has nickname, age band, interests, original characters, language and reading preferences, favourites and progress. Keep profile data isolated.
 - Restoring a library with more than three profiles requires parent selection/resolution before importing; cross-device conflicts must not bypass the limit or silently discard data.
 
-## User-selected persistence
+## Google Drive or automatic local persistence
 
-- Saved stories, profiles, ordinary app/reader settings, reading/listening progress, shelves and playlists use the user's selected storage destination.
-- If the parent grants Drive access, persist that library data there. Without permission, continue with local storage. **Open clarification: Google Drive cloud storage versus a user-selected on-device folder.** Do not implement an assumed Drive provider until clarified.
+- Saved stories, profiles, ordinary app/reader settings, reading/listening progress, shelves and playlists follow the same persistence policy.
+- Use **Google Drive cloud storage only if the parent grants access**. Connecting Drive is optional; the app manages its storage location without asking the parent to choose a folder.
+- Without Drive permission, save automatically in the app's private local data folder. Do not ask for a local location or require a folder grant during onboarding or story saving. Declining Drive access must leave the app usable.
 - Keep a local working copy for offline reading, generation and narration. If optional remote storage is chosen, offline changes remain local/pending until saving succeeds; show unsaved/sync state and never silently overwrite newer data or lose a story on disconnect/revocation.
 - Connecting/changing/disconnecting storage is parent-PIN gated. Explain where data is stored and preserve existing data during migration. No cloud inference or application backend is implied by optional user-controlled storage.
 - Proposed implementation boundary: model binaries, regenerable audio caches and device credentials remain local by default. Ordinary model/token preferences may follow the selected settings store. Do not upload a plain PIN or credentials as ordinary settings.
-- Current model provisioning remains distinct: verified GGUF in a chosen on-device Documents folder plus a private working copy. Storage permissions must be re-granted after reinstall.
+- Current lab model provisioning remains distinct: verified GGUF in a chosen on-device Documents folder plus a private working copy. That existing model-reuse picker is not the planned library storage flow; library saving must not depend on choosing a model archive folder. Model folder permissions must be re-granted after reinstall.
 
 ## Reading
 
@@ -53,7 +54,7 @@ Android 16+ / arm64 / 8 GB target. GitHub CI-only builds/tests, no local Android
 
 ## Suggested implementation order
 
-1. Resolve storage-provider meaning and PIN recovery behavior, then define the persistence boundary/migrations.
+1. Define Google Drive consent, sync/conflict handling, local-to-Drive migration and PIN recovery behavior, using automatic app-private storage as the default.
 2. Onboarding/PIN, maximum-three profiles, saved drafts, approval and approved bookshelf.
 3. Kindle-like reader and persistent position/preferences.
 4. Per-story offline narration and ordered playlists; validate each claimed language/voice on phone.
