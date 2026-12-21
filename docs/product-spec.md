@@ -1,6 +1,6 @@
 # StoryShelf product requirements
 
-Status: product requirements following the user-accepted local story PoC. These 2026-12-21 clarifications supersede conflicting starter-kit defaults. The approved first Android UI slice (2026-12-22) implements a subset; see [delivered scope and limitations](family-ui.md). Google Drive, narration, playlists and the remaining requirements stay planned.
+Status: product requirements following the user-accepted local story PoC. These 2026-12-21 clarifications supersede conflicting starter-kit defaults. The approved Android slices (2026-12-22) implement subsets; see [family UI](family-ui.md) and [offline listening/collections/playlists](listening-playlists.md). English speech support still needs phone validation. Google Drive remains [setup preparation](google-drive-setup.md); languages, full profiles/reader and remaining requirements stay planned.
 
 ## Onboarding and parent access
 

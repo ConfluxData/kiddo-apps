@@ -31,16 +31,18 @@ object AudioGate {
     var epoch = 0L; private set
     var editing = false; private set
     var stopPlayback: (() -> Unit)? = null
+    var cancelPreparation: (() -> Unit)? = null
+    var awaitPreparation: (suspend () -> Unit)? = null
     fun begin(old: FamilyLibrary, next: FamilyLibrary): Boolean {
         val oldStories = old.stories.map { listOf(it.id, it.revision, it.approved, it.complete) }
         val newStories = next.stories.map { listOf(it.id, it.revision, it.approved, it.complete) }
         val changed = oldStories != newStories || old.groups.map { it.copy(readingEntry = null) } != next.groups.map { it.copy(readingEntry = null) }
         if (changed) {
             epoch++; editing = true
-            try { stopPlayback?.invoke() } catch (e: Exception) { editing = false; throw e }
+            try { cancelPreparation?.invoke(); stopPlayback?.invoke() } catch (e: Exception) { editing = false; throw e }
         }
         return changed
     }
     fun finish() { editing = false }
-    fun invalidate() { epoch++; stopPlayback?.invoke() }
+    fun invalidate() { epoch++; cancelPreparation?.invoke(); stopPlayback?.invoke() }
 }

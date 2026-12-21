@@ -71,8 +71,13 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
             try {
                 val updated = transform(current.library)
                 audioChange = AudioGate.begin(current.library, updated)
-                withContext(Dispatchers.IO) { if (updated != current.library) store.write(updated) }
-                mutable.value = mutable.value.copy(library = updated)
+                if (audioChange) AudioGate.awaitPreparation?.invoke()
+                val cleanupFailed = withContext(Dispatchers.IO) {
+                    if (updated != current.library) store.write(updated)
+                    audioChange && runCatching { NarrationCache(getApplication()).prune(updated) }.isFailure
+                }
+                mutable.value = mutable.value.copy(library = updated, error = if (cleanupFailed)
+                    "Library saved. Old cached audio needs attention; clear cached narration in parent Settings." else null)
                 done()
             } catch (e: Exception) { mutable.value = mutable.value.copy(error = e.message ?: "Could not save. Your previous library is unchanged.") }
             finally { if (audioChange) AudioGate.finish(); mutable.value = mutable.value.copy(saving = false) }

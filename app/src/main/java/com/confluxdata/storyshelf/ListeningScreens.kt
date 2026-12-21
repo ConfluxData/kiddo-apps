@@ -3,6 +3,7 @@ package com.confluxdata.storyshelf
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -12,7 +13,7 @@ import androidx.compose.ui.unit.dp
 @Composable internal fun ListeningControls(state: ListeningState, audio: NarrationViewModel) {
     var expanded by remember { mutableStateOf(false) }
     if (!state.hasAudio && !state.preparing && state.error == null && state.status.isBlank()) return
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(Modifier.fillMaxWidth().heightIn(max = 280.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         state.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
         if (state.preparing) {
             Text(state.status, style = MaterialTheme.typography.bodySmall)

@@ -113,15 +113,19 @@ class CollectionsAudioTest {
     @Test fun approvalMutationStopsAudioBeforeStoreChangeButReadingDoesNot() {
         val library = queued()
         var stops = 0
+        var cancelled = 0
         AudioGate.stopPlayback = { stops++ }
+        AudioGate.cancelPreparation = { cancelled++ }
         try {
             assertFalse(AudioGate.begin(library, library.progress(library.stories.first().id, 40)))
             assertEquals(0, stops)
+            assertEquals(0, cancelled)
             assertTrue(AudioGate.begin(library, library.edit(library.stories.first().id, "New title", text)))
             assertEquals(1, stops)
+            assertEquals(1, cancelled)
             assertTrue(AudioGate.editing)
             AudioGate.finish()
             assertFalse(AudioGate.editing)
-        } finally { AudioGate.finish(); AudioGate.stopPlayback = null }
+        } finally { AudioGate.finish(); AudioGate.stopPlayback = null; AudioGate.cancelPreparation = null }
     }
 }

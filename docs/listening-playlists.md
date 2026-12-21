@@ -24,6 +24,8 @@ The Media3 MediaSessionService hosts ExoPlayer, speech audio attributes/audio fo
 
 The service rechecks current approval/revision and cached files before accepting media items. A main-thread interlock stops/clears playback before content, approval or membership/order changes are written; asynchronous queue preparation also checks its epoch. Changing reading position/font/theme does not stop narration. Switching profile stops playback. This conservative first version may also stop unrelated playback when another story/collection changes.
 
+An approval/content/queue mutation cancels pending audio preparation. After a successful library commit, obsolete or unapproved revision caches and removed-queue resume keys are pruned. Cleanup failure does not roll back or misreport the saved library: it displays a parent action to clear cached narration, while approval checks continue to reject the stale audio. Temporary files are removed on cancellation/retry.
+
 Listening resume is saved privately about every five seconds and on transitions/pause/stop, keyed by queue ID and stable audio/entry ID. New/changed cache identities fall back to the queue start; completed queues can be replayed from the start. Reading resume uses stable playlist entry IDs and each story's saved text offset. Sleep timer uses a monotonic deadline while the service lives, pauses playback at expiry and checks expiry again on playback; it is not restored after process death, when playback has also stopped.
 
 ## Persistence and dependencies

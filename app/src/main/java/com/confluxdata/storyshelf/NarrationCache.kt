@@ -40,6 +40,21 @@ class NarrationCache(private val context: Context) {
         }
     }.getOrNull()
     fun clear() { root.listFiles()?.forEach { check(it.deleteRecursively()) { "Some cached audio couldn't be removed." } } }
+    fun prune(library: FamilyLibrary) {
+        val approved = library.stories.filter { it.approved && it.complete }.associateBy { it.id }
+        root.listFiles()?.filter { it.name.matches(Regex("[a-f0-9]{64}")) }?.forEach { dir ->
+            val audio = read(dir.name)
+            if (audio == null || approved[audio.storyId]?.revision != audio.revision)
+                check(dir.deleteRecursively()) { "Some obsolete audio couldn't be removed." }
+        }
+        val queues = (approved.keys + library.groups.map { it.id }).toSet()
+        val prefs = context.getSharedPreferences("listening-progress", Context.MODE_PRIVATE)
+        val edit = prefs.edit()
+        prefs.all.keys.forEach { key ->
+            if (key.substringBefore('/') !in queues) edit.remove(key)
+        }
+        check(edit.commit()) { "Old listening progress couldn't be removed." }
+    }
 
     suspend fun render(stories: List<SavedStory>, progress: suspend (String) -> Unit): List<CachedNarration> = withContext(Dispatchers.IO) {
         require(stories.isNotEmpty() && stories.size <= 30 && stories.all { it.approved && it.complete })
@@ -103,6 +118,7 @@ class NarrationCache(private val context: Context) {
                                 require(duration > 0) { "The voice produced unreadable audio. Please retry." }
                                 durations += duration
                             }
+                            currentCoroutineContext().ensureActive()
                             val json = JSONObject().put("schema", 1).put("key", key).put("story", story.id)
                                 .put("revision", story.revision).put("voice", voice.name).put("durations", JSONArray(durations))
                             val manifest = AtomicFile(File(dir, "manifest.json"))

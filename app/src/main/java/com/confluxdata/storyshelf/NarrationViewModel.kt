@@ -33,7 +33,11 @@ class NarrationViewModel(application: Application) : AndroidViewModel(applicatio
     private val future = MediaController.Builder(application, SessionToken(application,
         ComponentName(application, StoryPlaybackService::class.java))).buildAsync()
     private var task: Job? = null
+    private val cancelPending: () -> Unit = { task?.cancel() }
+    private val awaitPending: suspend () -> Unit = { task?.cancelAndJoin(); Unit }
     init {
+        AudioGate.cancelPreparation = cancelPending
+        AudioGate.awaitPreparation = awaitPending
         future.addListener({
             try {
                 controller = future.get().also { player -> player.addListener(object : Player.Listener {
@@ -116,5 +120,10 @@ class NarrationViewModel(application: Application) : AndroidViewModel(applicatio
             finally { mutable.value = mutable.value.copy(preparing = false) }
         }
     }
-    override fun onCleared() { task?.cancel(); MediaController.releaseFuture(future); super.onCleared() }
+    override fun onCleared() {
+        task?.cancel()
+        if (AudioGate.cancelPreparation === cancelPending) AudioGate.cancelPreparation = null
+        if (AudioGate.awaitPreparation === awaitPending) AudioGate.awaitPreparation = null
+        MediaController.releaseFuture(future); super.onCleared()
+    }
 }
