@@ -27,7 +27,9 @@ No Play Store account, listing or publication is needed for direct APK testing. 
 
 ## Validation status
 
-Until an Actions run finishes, compilation/lint are **NOT RUN**. Installation and interaction remain **NOT RUN** until checked on a real phone. A green workflow proves the build, not device behavior or AI feasibility.
+Build and lint **PASS** in [CI run 50808926750](https://github.com/ConfluxData/kiddo-apps/actions/runs/50808926750) at commit `cfb6761` (2026-12-21, job duration 2m28s). [Download that APK artifact](https://github.com/ConfluxData/kiddo-apps/actions/runs/50808926750/artifacts/17441126876), available for three days. Downloaded APK checksum and ZIP integrity also passed; APK size is 10,929,269 bytes.
+
+Installation and interaction remain **NOT RUN** until checked on a real phone. A green workflow proves the build, not device behavior or AI feasibility. Future builds appear under the Actions link above.
 
 ## Build provenance
 
