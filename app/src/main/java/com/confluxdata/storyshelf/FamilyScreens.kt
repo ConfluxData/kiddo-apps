@@ -57,7 +57,7 @@ private val Ink = Color(0xFF2E3029)
     var storyId by rememberSaveable { mutableStateOf<String?>(null) }
     var readingGroup by rememberSaveable { mutableStateOf<String?>(null) }
     var readingEntry by rememberSaveable { mutableStateOf<String?>(null) }
-    val parentPage = page in listOf("manage", "create", "review", "settings")
+    val parentPage = page in listOf("manage", "create", "import", "review", "settings")
     LaunchedEffect(state.parent) {
         if (state.parent) { lab.confirmParent(); gate = false }
         else { lab.lockParent(); if (parentPage) page = "profiles" }
@@ -90,7 +90,13 @@ private val Ink = Color(0xFF2E3029)
                 }
                 val next = readingGroup?.let { group -> state.library.resolve(group)
                     .dropWhile { it.first.id != readingEntry }.drop(1).firstOrNull() }
-                BackHandler(page != "profiles") { if (!labState.busy) page = if (page == "reader") { if (readingGroup != null) "groups" else "shelf" } else "profiles" }
+                BackHandler(page != "profiles") {
+                    if (!labState.busy && !state.saving) page = when (page) {
+                        "reader" -> if (readingGroup != null) "groups" else "shelf"
+                        "import" -> "shelf"
+                        else -> "profiles"
+                    }
+                }
                 if (page == "reader" && readStory != null) StoryReader(readStory, state.library,
                     family::progress, family::appearance, { page = if (readingGroup != null) "groups" else "shelf" }, state.error,
                     listening, narration, { narration.narrate(state.library, readStory.profileId, readStory) },
@@ -143,6 +149,14 @@ private val Ink = Color(0xFF2E3029)
                                 }, !state.saving, pick, folder)
                             }
                             page == "review" && state.parent -> ReviewScreen(state, family)
+                            page == "import" && state.parent && selected != null -> {
+                                Heading("Import a story", "For ${selected.name} · Parent mode")
+                                StoryImportScreen(state.saving, { title, body, confirmed ->
+                                    family.importStory(selected.id, title, body, confirmed) {
+                                        if (family.state.value.parent) page = "review"
+                                    }
+                                }, { page = "shelf" })
+                            }
                             page == "manage" && state.parent -> ManageProfiles(state, family)
                             page == "groups" && selected != null -> {
                                 TextButton(onClick = { page = "shelf" }) { Text("Back to bookshelf") }
@@ -165,7 +179,10 @@ private val Ink = Color(0xFF2E3029)
                                         OutlinedButton(onClick = { narration.narrate(state.library, selected.id, story) }, enabled = listening.connected && !listening.preparing && !state.saving) { Text("Narrate") }
                                     }
                                 }
-                                if (state.parent) Button(onClick = { page = "create" }, enabled = !labState.busy) { Text("Create a story") }
+                                if (state.parent) {
+                                    Button(onClick = { page = "create" }, enabled = !labState.busy) { Text("Create a story") }
+                                    OutlinedButton(onClick = { family.clearError(); page = "import" }, enabled = !labState.busy && !state.saving) { Text("Import story · paste text") }
+                                }
                             }
                             else -> {
                                 Heading("Who's ready for a story?", "Choose your bookshelf")
@@ -270,6 +287,7 @@ private fun avatar(index: Int) = listOf("Fox", "Bear", "Owl")[index.coerceIn(0, 
     state.library.stories.asReversed().forEach { story ->
         PaperCard(story.title) {
             Text("${state.library.profiles.first { it.id == story.profileId }.name} · Revision ${story.revision} · ${if (story.approved) "Approved" else "Parent-only draft"}")
+            Text(if (story.source == StorySource.PASTED) "Imported text · English" else "Generated locally · English", style = MaterialTheme.typography.bodySmall)
             if (!story.complete) Text("Unfinished draft: regenerate a complete story before approval.")
             if (editing == story.id) {
                 OutlinedTextField(title, { title = it.take(100) }, label = { Text("Title") }, modifier = Modifier.fillMaxWidth())

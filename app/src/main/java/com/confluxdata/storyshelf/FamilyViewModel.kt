@@ -90,6 +90,8 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
         it.saveDraft(profile, first?.take(100)?.takeIf(String::isNotBlank) ?: "A little adventure", draft.text, draft.complete)
     }
     fun edit(id: String, title: String, text: String, done: () -> Unit) = update(done = done) { it.edit(id, title, text) }
+    fun importStory(profile: String, title: String, text: String, englishConfirmed: Boolean, done: () -> Unit) =
+        update(done = done) { it.importStory(profile, title, text, englishConfirmed) }
     fun approve(id: String) = update { it.approve(id) }
     fun delete(id: String) = update { it.delete(id) }
     fun progress(id: String, offset: Int) = update(parentRequired = false) { it.progress(id, offset) }

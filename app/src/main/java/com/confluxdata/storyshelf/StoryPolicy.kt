@@ -2,6 +2,7 @@ package com.confluxdata.storyshelf
 
 object StoryPolicy {
     const val MAX_IDEA = 240
+    const val MAX_PASTED_STORY = 100_000
     const val SYSTEM = """You write original gentle English stories for children aged 5 to 8.
         |Write a title and a complete short story of about 120 words, ending happily.
         |Include friendship or kindness. Use only fictional original characters.
@@ -31,6 +32,18 @@ object StoryPolicy {
         text.length !in 80..1_000_000 -> "The model did not produce a usable story. Try another idea."
         restricted.containsMatchIn(text) -> "This draft was held back by the content screen. Try a gentler idea."
         "<|" in text || "<think" in text || "[INST]" in text || text.any { it.isISOControl() && it != '\n' && it != '\t' } -> "Malformed model output was held back. Please retry."
+        else -> null
+    }
+
+    fun validatePasted(title: String, text: String): String? = when {
+        title.isBlank() -> "Add a title for this story."
+        title.length > 100 -> "Keep the title to 100 characters."
+        validateIdea(title) != null -> "Use a gentle, plain-text title without private details or control markers."
+        text.isBlank() -> "Paste the story text first."
+        text.length > MAX_PASTED_STORY -> "Keep pasted stories to 100,000 characters."
+        restricted.containsMatchIn(text) -> "This story was held back by the content screen. Review or change it before saving."
+        "<|" in text || "<think" in text || "[INST]" in text || text.any { it.isISOControl() && it != '\n' && it != '\t' } ->
+            "Use plain story text without control characters or model markers."
         else -> null
     }
 }

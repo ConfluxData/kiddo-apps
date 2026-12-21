@@ -60,7 +60,7 @@ class CollectionsAudioTest {
         val library = queued()
         assertEquals(library.stories, library.deleteGroup(library.groups.single().id).stories)
     }
-    @Test fun schemaTwoRoundTripPreservesQueueRevisionProgressAndPreferences() {
+    @Test fun currentSchemaRoundTripPreservesQueueRevisionProgressAndPreferences() {
         val library = queued().let { it.readingGroup(it.groups.single().id, it.groups.single().entries.last().id)
             .progress(it.stories.first().id, 30).copy(fontSize = 28, appearance = "Dark") }
         assertEquals(library, LibraryCodec.decode(LibraryCodec.encode(library)))

@@ -3,10 +3,12 @@ package com.confluxdata.storyshelf
 import java.util.UUID
 
 data class ChildProfile(val id: String = UUID.randomUUID().toString(), val name: String, val avatar: Int = 0)
+enum class StorySource { GENERATED, PASTED }
 data class SavedStory(
     val id: String = UUID.randomUUID().toString(), val profileId: String,
     val title: String, val text: String, val approved: Boolean = false,
     val complete: Boolean = true, val position: Int = 0, val revision: Int = 1,
+    val source: StorySource = StorySource.GENERATED,
 )
 enum class GroupKind { COLLECTION, PLAYLIST }
 data class StoryEntry(val id: String = UUID.randomUUID().toString(), val storyId: String)
@@ -44,13 +46,24 @@ data class FamilyLibrary(
     fun shelf(profile: String) = stories.filter { it.profileId == profile && it.approved && it.complete }
     fun saveDraft(profile: String, title: String, text: String, complete: Boolean): FamilyLibrary =
         copy(stories = stories + SavedStory(profileId = profile, title = title.trim(), text = text, complete = complete)).checked()
+    fun importStory(profile: String, title: String, rawText: String, englishConfirmed: Boolean): FamilyLibrary {
+        require(englishConfirmed) { "Confirm the story is in English. Other import languages aren't supported yet." }
+        require(rawText.length <= StoryPolicy.MAX_PASTED_STORY) { "Keep pasted stories to 100,000 characters." }
+        val normalized = rawText.replace("\r\n", "\n").replace('\r', '\n')
+        val issue = StoryPolicy.validatePasted(title.trim(), normalized)
+        require(issue == null) { issue ?: "Invalid story text." }
+        return copy(stories = stories + SavedStory(profileId = profile, title = title.trim(), text = normalized,
+            source = StorySource.PASTED)).checked()
+    }
     fun edit(id: String, title: String, text: String): FamilyLibrary = copy(stories = stories.map {
         if (it.id == id) it.copy(title = title.trim(), text = text, approved = false, position = 0, revision = it.revision + 1) else it
     }).checked()
     fun approve(id: String): FamilyLibrary {
         val story = stories.first { it.id == id }
         require(story.complete) { "An unfinished draft cannot be approved." }
-        require(StoryPolicy.validateDraft(story.text) == null && StoryPolicy.validateIdea(story.title) == null) { "The content screen held this draft back." }
+        val issue = if (story.source == StorySource.PASTED) StoryPolicy.validatePasted(story.title, story.text)
+            else StoryPolicy.validateDraft(story.text) ?: StoryPolicy.validateIdea(story.title)
+        require(issue == null) { "The content screen held this draft back. $issue" }
         return copy(stories = stories.map { if (it.id == id) it.copy(approved = true) else it }).checked()
     }
     fun delete(id: String) = copy(stories = stories.filterNot { it.id == id }, groups = groups.map { g ->
