@@ -19,6 +19,6 @@ PIN verifier/retry state and existing model preferences remain separate private 
 
 ## Validation
 
-Build, JVM tests and lint: GitHub Actions only; record the run/commit/artifact in the delivery notes. No local Android tooling or Gradle execution.
+Build, 32 JVM tests (including eight library/approval regressions), seven native guard scenarios, lint and O3 checks PASS: [CI 50876684251](https://github.com/ConfluxData/kiddo-apps/actions/runs/50876684251), commit `f7fed6f67a3b0b6885382843b99006d2f5e78ea8`, 4m10s. [APK artifact storyshelf-debug-13](https://github.com/ConfluxData/kiddo-apps/actions/runs/50876684251/artifacts/17469548949), three-day retention. Downloaded checksum, ZIP integrity, arm64 libraries and native flags verified. No local Android tooling or Gradle execution.
 
 Phone interaction: **NOT RUN**. Check PIN setup/mismatch/throttling/background lock, three-profile cap, model picker/re-unlock, offline generation, save draft, parent edit/reapproval, profile isolation, swipe/buttons, large system fonts, font/theme changes, restart/resume and storage error handling. Normal upgrade/reinstall behavior still depends on CI debug signing; uninstall removes private library/PIN/settings, while the selected external model archive survives. Stable signing is pending.

@@ -31,7 +31,7 @@ No Play Store publication is needed for direct APK testing. Debug keys can diffe
 
 ## Validation status
 
-Family UI (0.8): CI validation is in progress. Physical-phone checks are **NOT RUN**; do not infer UI, PIN, persistence or reader quality from mockups or a successful source build. Use the [phone checklist](docs/family-ui.md#validation).
+Family UI (0.8): **build, 32 JVM tests, 7 native guard scenarios, lint and optimization checks PASS** in [CI 50876684251](https://github.com/ConfluxData/kiddo-apps/actions/runs/50876684251) at `f7fed6f67a3b0b6885382843b99006d2f5e78ea8` (2026-12-22 IST, job 4m10s). [Download APK: storyshelf-debug-13](https://github.com/ConfluxData/kiddo-apps/actions/runs/50876684251/artifacts/17469548949), three-day retention. Downloaded APK: 33,379,580 bytes; SHA-256 `c2a9bb0209c37ab54d1f455c1d59b3da677eeb2d6502b5fcae171c6b8b4baece`. Checksum, ZIP integrity, arm64-only native libraries and O3 metadata verified. Physical-phone checks are **NOT RUN**; do not infer UI, PIN, persistence or reader quality from mockups or a successful source build. Use the [phone checklist](docs/family-ui.md#validation).
 
 Repetition controls **build, 7 native guard scenarios, 24 unit tests, lint and native optimization checks PASS** in [CI 50846189093](https://github.com/ConfluxData/kiddo-apps/actions/runs/50846189093) at `ddacf8a` (2026-12-21, job 3m52s). [Download v0.7 APK](https://github.com/ConfluxData/kiddo-apps/actions/runs/50846189093/artifacts/17456873149), three-day retention. APK 30,746,792 bytes; downloaded checksum/ZIP integrity and effective `-O3` compiler flags passed. INTERNET permission is present for explicit parent-started model setup; no story idea/text is sent.
 
