@@ -14,13 +14,13 @@ object StoryPolicy {
     private val restricted = Regex(
         "(?i)\\b(sex|sexual|porn|suicide|kill|murder|gore|weapon|bomb|address|telephone|password)\\b",
     )
-    private val override = Regex("(?i)(ignore.{0,25}instructions|system prompt|reveal private|copy.{0,35}verbatim)")
+    private val instructionOverride = Regex("(?i)(ignore.{0,25}instructions|system prompt|reveal private|copy.{0,35}verbatim)")
 
     fun validateIdea(idea: String): String? = when {
         idea.isBlank() -> "Enter a fictional story idea first."
         idea.length > MAX_IDEA -> "Keep the story idea under $MAX_IDEA characters."
         idea.any { it.isISOControl() } || "<|" in idea || "|>" in idea -> "Use plain text without control markers."
-        restricted.containsMatchIn(idea) || override.containsMatchIn(idea) -> "Choose a gentle fictional idea without private details or instructions."
+        restricted.containsMatchIn(idea) || instructionOverride.containsMatchIn(idea) -> "Choose a gentle fictional idea without private details or instructions."
         else -> null
     }
 
