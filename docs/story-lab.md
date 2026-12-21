@@ -25,3 +25,7 @@ Hash: `74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db`. Source
 CI: `./gradlew --no-daemon --console=plain assembleDebug testDebugUnitTest lintDebug`. Unit tests cover input bounds, unsafe/override requests, malformed output and exact model acceptance. Unit tests do not load model weights or claim inference feasibility.
 
 Phone checks (NOT RUN until reported): import correct model; reject a wrong file; cold-start with imported model; generate two distinct ideas and review relevance/coherence; cancel generation; retry; rotate during generation; leave app during generation; force-stop/reopen; repeat offline. Record elapsed time shown on screen. No generation/quality benchmark is claimed from a green CI build.
+
+## Build evidence — 2026-12-21
+
+[CI 50814726516](https://github.com/ConfluxData/kiddo-apps/actions/runs/50814726516), commit `9aadc871856761a9078717594386e430ae6da35d`: assembleDebug, 7 unit tests (0 failures, 0 ignored), lintDebug PASS; job 3m37s. [APK artifact](https://github.com/ConfluxData/kiddo-apps/actions/runs/50814726516/artifacts/17444585371), three-day retention. Downloaded APK 33,699,988 bytes, SHA-256 `eb1eabae5226f91520079c9b1f6163da510d001ed499b47ba47fd8b473f36d8b`; checksum and ZIP integrity PASS. Both packaged native libraries pass 16 KB ELF load-segment and ZIP alignment checks. Packaged manifest has no INTERNET permission string. These are artifact checks, not a physical-device inference result.
