@@ -39,11 +39,17 @@ class StoryLabViewModel(application: Application) : AndroidViewModel(application
     val state = mutableState.asStateFlow()
     private var job: Job? = null
     private var nativePrepared = false
+    private var pendingSelection: Pair<android.net.Uri, Boolean>? = null
+
+    fun selectedModelFile(uri: android.net.Uri, folder: Boolean) {
+        if (!mutableState.value.parentConfirmed) { pendingSelection = uri to folder; return }
+        if (folder) selectFolder(uri) else importModel(uri)
+    }
 
     init { checkSavedModel() }
 
     fun changeTokenSize(size: TokenSize) {
-        if (mutableState.value.busy) return
+        if (mutableState.value.busy || !mutableState.value.parentConfirmed) return
         models.saveTokenSize(size)
         mutableState.value = mutableState.value.copy(tokenSize = size)
     }
@@ -80,7 +86,15 @@ class StoryLabViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    fun confirmParent() { mutableState.value = mutableState.value.copy(parentConfirmed = true) }
+    fun confirmParent() {
+        mutableState.value = mutableState.value.copy(parentConfirmed = true)
+        pendingSelection?.let { (uri, folder) ->
+            pendingSelection = null
+            if (folder) selectFolder(uri) else importModel(uri)
+        }
+    }
+    fun lockParent() { mutableState.value = mutableState.value.copy(parentConfirmed = false) }
+    fun clearDraft() { mutableState.value = mutableState.value.copy(draft = null) }
     fun ideaChanged(idea: String) {
         if (!mutableState.value.busy) mutableState.value = mutableState.value.copy(idea = idea.take(StoryPolicy.MAX_IDEA), draft = null)
     }

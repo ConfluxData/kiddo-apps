@@ -14,8 +14,8 @@ android {
         applicationId = "com.confluxdata.storyshelf"
         minSdk = 36
         targetSdk = 36
-        versionCode = 7
-        versionName = "0.7"
+        versionCode = 8
+        versionName = "0.8"
         ndk {
             abiFilters += "arm64-v8a"
         }

@@ -27,75 +27,40 @@ import java.util.Locale
 
 class MainActivity : ComponentActivity() {
     private val lab by lazy { ViewModelProvider(this)[StoryLabViewModel::class.java] }
+    private val family by lazy { ViewModelProvider(this)[FamilyViewModel::class.java] }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            val colors = remember { lightColorScheme(
-                primary = Color(0xFF286451), background = Color(0xFFF6F8F5),
-                surface = Color(0xFFF6F8F5), surfaceContainerLow = Color.White,
-            ) }
             val state by lab.state.collectAsState()
-            var settingsOpen by rememberSaveable { mutableStateOf(false) }
             DisposableEffect(state.busy) {
                 if (state.busy) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 onDispose { window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
             }
-            val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-                if (uri != null) lab.importModel(uri)
-            }
-            val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-                if (uri != null) lab.selectFolder(uri)
-            }
-            MaterialTheme(colorScheme = colors) {
-                Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(horizontal = 20.dp)) {
-                        Spacer(Modifier.height(16.dp))
-                        Text("StoryShelf", style = MaterialTheme.typography.headlineLarge)
-                        Text("Your family’s story lab", style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Spacer(Modifier.height(16.dp))
-                        if (state.parentConfirmed) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                PageButton("Story", !settingsOpen, { settingsOpen = false }, Modifier.weight(1f))
-                                PageButton("Settings", settingsOpen, { settingsOpen = true }, Modifier.weight(1f))
-                            }
-                            Spacer(Modifier.height(16.dp))
-                        }
-                        key(settingsOpen) {
-                            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
-                                verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                                if (!state.parentConfirmed) {
-                                    Section("Parents only") {
-                                        Text("Generate and review stories here before sharing with a child. Please use fictional characters and leave out personal information.")
-                                        Button(onClick = lab::confirmParent, modifier = Modifier.fillMaxWidth()) { Text("Open parent lab") }
-                                    }
-                                } else {
-                                    if (settingsOpen) {
-                                        ModelSettings(state.busy, state.modelReady, state.folderLabel, state.tokenSize, { folderPicker.launch(null) },
-                                            { picker.launch(arrayOf("*/*")) }, lab::downloadModel,
-                                            lab::checkSavedModel, lab::changeTokenSize)
-                                    } else {
-                                        StoryContent(state.idea, state.modelReady, state.busy, state.tokenSize,
-                                            lab::ideaChanged, lab::generate, { settingsOpen = true })
-                                    }
-                                    StatusContent(state, lab::cancel)
-                                    if (!settingsOpen) state.draft?.let { StoryResult(it) }
-                                }
-                                Spacer(Modifier.height(20.dp))
-                            }
-                        }
-                    }
-                }
-            }
+            FamilyApp(family, lab)
         }
     }
 
     override fun onStop() {
-        if (!isChangingConfigurations) lab.cancel()
+        if (!isChangingConfigurations) { lab.cancel(); lab.lockParent(); family.lock() }
         super.onStop()
+    }
+}
+
+@Composable internal fun ParentLab(state: StoryLabState, lab: StoryLabViewModel, settings: Boolean,
+    openSettings: () -> Unit, saveDraft: (StoryDraft) -> Unit, canSave: Boolean,
+    pick: () -> Unit, folder: () -> Unit) {
+    if (settings) ModelSettings(state.busy, state.modelReady, state.folderLabel, state.tokenSize,
+        folder, pick, lab::downloadModel, lab::checkSavedModel, lab::changeTokenSize)
+    else StoryContent(state.idea, state.modelReady, state.busy, state.tokenSize, lab::ideaChanged, lab::generate, openSettings)
+    StatusContent(state, lab::cancel)
+    if (!settings) state.draft?.let { draft ->
+        StoryResult(draft)
+        Button(onClick = { saveDraft(draft) }, enabled = canSave && !state.busy, modifier = Modifier.fillMaxWidth()) {
+            Text("Save draft for review")
+        }
     }
 }
 
@@ -105,7 +70,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color(0xFFFFFBF3))) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text(title, style = MaterialTheme.typography.titleLarge)
             content()
@@ -115,7 +80,7 @@ class MainActivity : ComponentActivity() {
 
 @Composable private fun StoryContent(idea: String, modelReady: Boolean, busy: Boolean, size: TokenSize,
     change: (String) -> Unit, generate: () -> Unit, settings: () -> Unit) {
-    Section("Make a little story") {
+    Section("Create a story") {
         if (!modelReady) {
             Text("Set up your model in Settings first. After setup, stories work offline.")
             Button(onClick = settings, modifier = Modifier.fillMaxWidth()) { Text("Open settings") }
@@ -128,7 +93,8 @@ class MainActivity : ComponentActivity() {
             supportingText = { Text("${idea.length}/${StoryPolicy.MAX_IDEA} · English") },
             enabled = !busy, modifier = Modifier.fillMaxWidth())
         Button(onClick = generate, enabled = modelReady && !busy,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Generate story") }
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Generate draft") }
+        Text("Only you can see drafts until you approve them.", style = MaterialTheme.typography.bodySmall)
     }
 }
 
