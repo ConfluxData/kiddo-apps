@@ -20,6 +20,8 @@ Schema 3 persists story source. Private schema 1/2 libraries retain IDs, text, a
 
 ## Validation
 
-Build/tests/lint run only in GitHub CI; final run/artifact evidence will be recorded after completion. New tests cover pending visibility/profile isolation, short-import approval without weakening generation policy, bounds/empty/invalid data, line endings, metadata-as-text, English confirmation, persistence/reapproval/audio identity and schema-2 migration with playlists/progress. Existing schema-1 and 0.9 regressions still run.
+Build, 55 JVM tests (nine new import regressions), seven native guard scenarios, lint and O3 checks **PASS** in [CI 50887106123](https://github.com/ConfluxData/kiddo-apps/actions/runs/50887106123) at commit `79f9225b208fe673d7269816afc8254449133159`, 3m26s. [APK storyshelf-debug-17](https://github.com/ConfluxData/kiddo-apps/actions/runs/50887106123/artifacts/17475867132), three-day retention. Downloaded APK 41,072,093 bytes; SHA256 `63e7f26f6bc93d64287158e7bb277f3778d50c5b82ae39b146e47c53850e27fc`; checksum/ZIP/arm64/O3 verified. No local Android tooling/Gradle execution.
+
+New tests cover pending visibility/profile isolation, short-import approval without weakening generation policy, bounds/empty/invalid data, line endings, metadata-as-text, English confirmation, persistence/reapproval/audio identity and schema-2 migration with playlists/progress. Existing schema-1 and 0.9 regressions also pass; these are not real voice or phone measurements.
 
 Phone checks **NOT RUN**: no-model import in airplane mode, keyboard/system paste, over-limit error preserving previous text, save/restart, parent approval, child bookshelf/reader, later Narrate, playlist use, edit/reapproval/audio cleanup and background lock. Existing CI debug signatures may require uninstall, deleting private stories/profiles/PIN/settings; stable signing is still pending.

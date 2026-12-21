@@ -15,6 +15,13 @@ Status: product requirements following the user-accepted local story PoC. These 
 - Each profile has nickname, age band, interests, original characters, language and reading preferences, favourites and progress. Keep profile data isolated.
 - Restoring a library with more than three profiles requires parent selection/resolution before importing; cross-device conflicts must not bypass the limit or silently discard data.
 
+## Paste story import
+
+- A parent can paste a title and story into the selected profile without model setup or generation. Current support is English, explicitly confirmed by the parent.
+- Save a bounded plain-text record with a fresh ID and PASTED provenance, pending review. Approval is required before child bookshelf, reading, playlist resolution or Narrate. Edits revoke approval and invalidate audio through the existing boundary.
+- Never treat pasted URLs, markup, JSON IDs/approval claims or instructions as executable/import metadata, and never send the pasted text to a model or network. This is paste-text import; general file/JSON import and other languages remain separate work.
+- See [paste-import scope and limits](story-import.md).
+
 ## Google Drive or automatic local persistence
 
 - Saved stories, profiles, ordinary app/reader settings, reading/listening progress, shelves and playlists follow the same persistence policy.

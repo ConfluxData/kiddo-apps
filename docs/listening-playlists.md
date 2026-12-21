@@ -1,5 +1,7 @@
 # Offline listening, collections and playlists (0.9)
 
+Historical schema-2 delivery scope. [Version 0.10 paste import](story-import.md) adds source provenance/schema 3 and reuses these approved-story listening and queue features.
+
 Scope authorized 2026-12-22: continue the next features after the first family UI. Google Drive setup instructions requested separately; sync is not included in this build.
 
 ## Use
