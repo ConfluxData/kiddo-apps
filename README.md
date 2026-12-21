@@ -29,7 +29,9 @@ No Play Store publication is needed for direct APK testing. Debug keys can diffe
 
 ## Validation status
 
-Settings/reusable model **build, 24 unit tests, lint and native optimization checks PASS** in [CI 50826721532](https://github.com/ConfluxData/kiddo-apps/actions/runs/50826721532) at `349e62c` (2026-12-21, job 3m53s). [Download v0.6 APK](https://github.com/ConfluxData/kiddo-apps/actions/runs/50826721532/artifacts/17450040469), three-day retention. APK 30,737,624 bytes; downloaded checksum/ZIP integrity and effective `-O3` compiler flags passed. INTERNET permission is present for explicit parent-started model setup; no story idea/text is sent.
+Repetition controls **build, 7 native guard scenarios, 24 unit tests, lint and native optimization checks PASS** in [CI 50846189093](https://github.com/ConfluxData/kiddo-apps/actions/runs/50846189093) at `ddacf8a` (2026-12-21, job 3m52s). [Download v0.7 APK](https://github.com/ConfluxData/kiddo-apps/actions/runs/50846189093/artifacts/17456873149), three-day retention. APK 30,746,792 bytes; downloaded checksum/ZIP integrity and effective `-O3` compiler flags passed. INTERNET permission is present for explicit parent-started model setup; no story idea/text is sent.
+
+The sampler now penalizes repeated generated tokens. An incremental guard rejects three consecutive copies of an 8–128 word passage, ignoring case/punctuation, before it consumes the full budget. Repeated drafts are discarded with a clear error; normal model EOS or a standalone ending marker completes the draft. These controls do not establish that the small model produces good stories; physical quality testing remains required. Model file and S/M/L settings are unchanged.
 
 This version keeps the screen awake while busy and shows generation phase, elapsed seconds and actual token count. It distinguishes native timeout, cancellation, working-memory allocation, context and other decode failures. The three-minute limit requests cancellation; stopping may take longer while native work unwinds. Manual screen locking/backgrounding still cancels this foreground lab.
 
