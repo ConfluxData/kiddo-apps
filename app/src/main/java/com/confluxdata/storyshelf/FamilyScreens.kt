@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
@@ -81,7 +82,7 @@ private val Ink = Color(0xFF2E3029)
                 val readStory = state.library.shelf(state.selectedProfile ?: "").firstOrNull { it.id == storyId }
                 BackHandler(page != "profiles") { if (!labState.busy) page = if (page == "reader") "shelf" else "profiles" }
                 if (page == "reader" && readStory != null) StoryReader(readStory, state.library,
-                    family::progress, family::appearance, { page = "shelf" })
+                    family::progress, family::appearance, { page = "shelf" }, state.error)
                 else Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(horizontal = 20.dp)) {
                     Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("StoryShelf", style = MaterialTheme.typography.headlineMedium, color = Green, modifier = Modifier.weight(1f))
@@ -97,7 +98,12 @@ private val Ink = Color(0xFF2E3029)
                     }
                     state.error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(vertical = 8.dp)) }
                     if (state.saving) LinearProgressIndicator(Modifier.fillMaxWidth())
-                    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+                    if (state.parent && labState.busy && page !in listOf("create", "settings")) {
+                        Text(labState.status)
+                        LinearProgressIndicator(Modifier.fillMaxWidth())
+                        TextButton(onClick = lab::cancel) { Text("Cancel model task") }
+                    }
+                    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(remember(page) { ScrollState(0) }),
                         verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         when {
                             page == "settings" && state.parent -> {
@@ -188,7 +194,7 @@ private fun avatar(index: Int) = listOf("Fox", "Bear", "Owl")[index.coerceIn(0, 
     var confirm by remember { mutableStateOf("") }
     var submitted by remember { mutableStateOf(false) }
     LaunchedEffect(state.saving) { if (submitted && !state.saving && state.error == null) completed() }
-    BackHandler(cancel != null) { cancel?.invoke() }
+    BackHandler(cancel != null) { if (!state.saving) cancel?.invoke() }
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(24.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Heading(if (setup) "Welcome to StoryShelf" else "Parent access", if (change) "Choose a new parent PIN" else "A world of stories, kept by you")
@@ -263,7 +269,7 @@ private fun avatar(index: Int) = listOf("Fox", "Bear", "Owl")[index.coerceIn(0, 
 }
 
 @Composable private fun StoryReader(story: SavedStory, library: FamilyLibrary,
-    save: (String, Int) -> Unit, appearance: (Int, String) -> Unit, back: () -> Unit) {
+    save: (String, Int) -> Unit, appearance: (Int, String) -> Unit, back: () -> Unit, error: String?) {
     var offset by rememberSaveable(story.id) { mutableIntStateOf(story.position) }
     var history by rememberSaveable(story.id) { mutableStateOf(intArrayOf()) }
     var settings by remember { mutableStateOf(false) }
@@ -278,7 +284,9 @@ private fun avatar(index: Int) = listOf("Fox", "Bear", "Owl")[index.coerceIn(0, 
             Spacer(Modifier.weight(1f))
             TextButton(onClick = { settings = !settings }) { Text("Aa", fontSize = 24.sp, color = foreground) }
         }
-        Text(story.title, style = MaterialTheme.typography.titleLarge, color = foreground)
+        Text(story.title, style = MaterialTheme.typography.titleLarge, color = foreground, maxLines = 2,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        error?.let { Text("Reading position couldn't be saved. $it", color = foreground, style = MaterialTheme.typography.bodySmall) }
         if (settings) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { appearance(library.fontSize - 2, library.appearance) }) { Text("A−", color = foreground) }

@@ -58,6 +58,11 @@ class FamilyLibraryTest {
         assertEquals(0, approved.progress(id, -100).stories.single().position)
         assertTrue(approved.delete(id).stories.isEmpty())
     }
+    @Test fun unsafeTitleIsAlsoHeldAtApproval() {
+        val base = library()
+        val pending = base.saveDraft(base.profiles[0].id, "A weapon", text, true)
+        assertThrows(IllegalArgumentException::class.java) { pending.approve(pending.stories.single().id) }
+    }
     @Test fun orphanStoriesAndDuplicateIdsFailClosed() {
         val base = library()
         val pending = base.saveDraft(base.profiles[0].id, "The lantern", text, true)

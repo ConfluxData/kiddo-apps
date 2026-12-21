@@ -1,6 +1,6 @@
 # StoryShelf product requirements
 
-Status: planned product, following the user-accepted local story PoC. These 2026-12-21 clarifications supersede conflicting starter-kit defaults. They are not implemented in the current lab APK.
+Status: product requirements following the user-accepted local story PoC. These 2026-12-21 clarifications supersede conflicting starter-kit defaults. The approved first Android UI slice (2026-12-22) implements a subset; see [delivered scope and limitations](family-ui.md). Google Drive, narration, playlists and the remaining requirements stay planned.
 
 ## Onboarding and parent access
 

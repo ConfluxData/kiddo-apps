@@ -35,7 +35,7 @@ data class FamilyLibrary(
     fun approve(id: String): FamilyLibrary {
         val story = stories.first { it.id == id }
         require(story.complete) { "An unfinished draft cannot be approved." }
-        require(StoryPolicy.validateDraft(story.text) == null) { "The content screen held this draft back." }
+        require(StoryPolicy.validateDraft(story.text) == null && StoryPolicy.validateIdea(story.title) == null) { "The content screen held this draft back." }
         return copy(stories = stories.map { if (it.id == id) it.copy(approved = true) else it }).checked()
     }
     fun delete(id: String) = copy(stories = stories.filterNot { it.id == id }).checked()

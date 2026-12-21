@@ -81,7 +81,7 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
     fun addProfile(name: String, avatar: Int) = update { it.addProfile(name, avatar) }
     fun saveDraft(profile: String, draft: StoryDraft, done: () -> Unit) = update(done = done) {
         val first = draft.text.lineSequence().firstOrNull { it.isNotBlank() }?.trim()?.removePrefix("#")?.trim()
-        it.saveDraft(profile, first?.take(100) ?: "A little adventure", draft.text, draft.complete)
+        it.saveDraft(profile, first?.take(100)?.takeIf(String::isNotBlank) ?: "A little adventure", draft.text, draft.complete)
     }
     fun edit(id: String, title: String, text: String, done: () -> Unit) = update(done = done) { it.edit(id, title, text) }
     fun approve(id: String) = update { it.approve(id) }

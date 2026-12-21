@@ -1,4 +1,6 @@
-# StoryShelf: local story lab
+# StoryShelf: a local family story library
+
+The first family UI slice brings the approved warm storybook design into Android: onboarding parent PIN, up to three nickname profiles, saved local drafts, parent edit/approval, profile bookshelves and a paged reader with font size, Light/Sepia/Dark and resume. Generation remains local English using the existing engine. See [family UI scope and phone checks](docs/family-ui.md). Google Drive, offline narration, playlists and the remaining product features are not implemented yet.
 
 A native Kotlin/Jetpack Compose parent lab: enter a fictional story idea and generate an English draft locally on an Android 16+ arm64 phone, targeting 8 GB RAM. In **Settings**, choose an on-device model folder, then download or pick the 491 MB model once. The verified reusable file stays in your Documents folder; startup checks it and restores a private working copy without downloading again. After reinstalling, select the same folder once to grant access again. No backend, accounts or cloud inference. See the [setup guide](docs/story-lab.md).
 
@@ -22,12 +24,14 @@ Standard hosted-runner compute is free for public repositories. Private reposito
 2. Under **Artifacts**, download `storyshelf-debug-<run number>` and unzip it. It contains `storyshelf-debug.apk` and `SHA256SUMS.txt`.
 3. Transfer the APK to your Android phone (Android 16/API 36 or later, arm64), or download it directly on the phone.
 4. Open the APK in Files/Downloads. If prompted, allow **Install unknown apps** for that specific browser/file manager, then install. Device policy or Android security checks may require additional confirmation. You can turn that permission off afterward.
-5. Open **StoryShelf Test** and follow the [model import/story prompt instructions](docs/story-lab.md).
+5. Open **StoryShelf Test**, set/confirm a parent PIN, create a fictional nickname profile and open its bookshelf. In parent **Settings**, set up the model using the [model guide](docs/story-lab.md). Returning from a file picker locks parent mode; enter the PIN again to finish the selected model operation.
 6. After provisioning, close and reopen in airplane mode and generate a story. This app needs no network at runtime.
 
-No Play Store publication is needed for direct APK testing. Debug keys can differ between CI runs; if an update conflicts, uninstall the old test app first. A model saved by this version in your chosen Documents folder survives uninstall: select that folder again after reinstalling, and the app verifies/reuses it. Uninstall still deletes the private working copy and settings. Older versions stored the only model privately, so uninstalling those versions loses it; this change cannot recover an already deleted copy. Stable signing remains future work.
+No Play Store publication is needed for direct APK testing. Debug keys can differ between CI runs; if an update conflicts, uninstalling the old test app removes its private stories, profiles, PIN, settings and working model. A model saved in your chosen Documents folder survives: select that folder again after reinstalling, and the app verifies/reuses it. Older versions stored the only model privately, so uninstalling those versions loses it; this change cannot recover an already deleted copy. Stable signing and library export remain future work.
 
 ## Validation status
+
+Family UI (0.8): CI validation is in progress. Physical-phone checks are **NOT RUN**; do not infer UI, PIN, persistence or reader quality from mockups or a successful source build. Use the [phone checklist](docs/family-ui.md#validation).
 
 Repetition controls **build, 7 native guard scenarios, 24 unit tests, lint and native optimization checks PASS** in [CI 50846189093](https://github.com/ConfluxData/kiddo-apps/actions/runs/50846189093) at `ddacf8a` (2026-12-21, job 3m52s). [Download v0.7 APK](https://github.com/ConfluxData/kiddo-apps/actions/runs/50846189093/artifacts/17456873149), three-day retention. APK 30,746,792 bytes; downloaded checksum/ZIP integrity and effective `-O3` compiler flags passed. INTERNET permission is present for explicit parent-started model setup; no story idea/text is sent.
 
