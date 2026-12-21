@@ -12,6 +12,6 @@
 ## Product scope
 
 - Follow the product, architecture, safety and milestone specifications in `StoryShelf_Codex_Starter/` when implementing story features. Read its `AGENTS.md` and design documents before that work.
-- Current milestone is only a minimal native Kotlin/Compose app proving GitHub CI → downloadable debug APK → phone installation. Do not expand into story generation or the full POC without a user request.
+- Current milestone (requested 2026-12-21): parent enters a story idea and generates a real local English story draft, before the fixture-bookshelf work. Target Android 16+ (API 36), 8 GB RAM, arm64 phones. Keep generated drafts parent-only. No full MVP expansion.
 - Keep runtime offline: no backend, cloud inference, login, analytics or API keys. Use fictional data only. Future generated/translated content requires parent approval before child access.
 - Never commit secrets, signing keys, SDK paths, model weights, generated audio or personal child data.

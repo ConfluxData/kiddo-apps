@@ -16,7 +16,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - name: Check out source
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -40,15 +40,24 @@ jobs:
           log-accepted-android-sdk-licenses: false
 
       - name: Install required Android SDK packages
-        run: sdkmanager 'platforms;android-36' 'build-tools;35.0.0'
+        run: sdkmanager 'platforms;android-36' 'build-tools;35.0.0' 'ndk;28.2.13676358' 'cmake;3.22.1'
+
+      - name: Check out pinned local inference runtime
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: ggml-org/llama.cpp
+          ref: 74d4f5b041ad837153b0e90fc864b8290e01d8d5 # b5046
+          path: third_party/llama.cpp
+          persist-credentials: false
 
       - name: Build and lint
-        run: ./gradlew --no-daemon --console=plain assembleDebug lintDebug
+        run: ./gradlew --no-daemon --console=plain assembleDebug testDebugUnitTest lintDebug
 
       - name: Prepare APK download
         run: |
           mkdir -p dist
           cp app/build/outputs/apk/debug/app-debug.apk dist/storyshelf-debug.apk
+          cp third_party/llama.cpp/LICENSE dist/llama.cpp-LICENSE.txt
           cd dist
           sha256sum storyshelf-debug.apk > SHA256SUMS.txt
 
@@ -58,6 +67,15 @@ jobs:
           name: storyshelf-debug-${{ github.run_number }}
           path: dist/
           if-no-files-found: error
+          retention-days: 3
+
+      - name: Upload unit test reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: unit-tests-${{ github.run_number }}
+          path: app/build/reports/tests/testDebugUnitTest/
+          if-no-files-found: ignore
           retention-days: 3
 
       - name: Upload lint report

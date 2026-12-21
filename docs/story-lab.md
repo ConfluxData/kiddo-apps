@@ -1,0 +1,27 @@
+# Local story prompt demo
+
+User requested real prompt-to-story generation before the fixture bookshelf. Target: Android 16+ (API 36), arm64, 8 GB RAM. This is a parent-only English draft lab, not a child-facing chatbot. No simulated inference and no network fallback.
+
+## Install and provision
+
+1. Install the latest StoryShelf debug APK from GitHub Actions. If Android reports a signing conflict with the first demo, uninstall that demo before installing this one. Do this before importing a model: uninstall removes the private model copy.
+2. On the phone, deliberately download [qwen2.5-0.5b-instruct-q4_k_m.gguf from official Qwen](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/9217f5db79a29953eb74d5343926648285ec7e67/qwen2.5-0.5b-instruct-q4_k_m.gguf?download=true). This is **491,400,032 bytes (491 MB)**, Apache-2.0. No model weights are bundled or downloaded by the app/CI/agent. Selected instead of 1.5B because the user requested a smaller model.
+3. Leave roughly 1.2 GB free before downloading and importing: Downloads and the app each need a copy, plus working space. Open **StoryShelf Test → I’m the parent → Import model file**, then choose the downloaded GGUF. Import computes SHA-256 and accepts only this exact file.
+4. Enter a short fictional idea, e.g. **A small dragon and a squirrel learn to share a moonlit garden**, then tap **Generate story on this phone**. Keep the screen open while it runs. The result is an unreviewed draft; parent review is required before sharing.
+5. After import, enable airplane mode and repeat with a different idea. The app requests no INTERNET permission. The local model remains available after app restart, while drafts and the parent confirmation do not persist after process death.
+
+Hash: `74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db`. Source revision: `9217f5db79a29953eb74d5343926648285ec7e67`, [official model card](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF). Model size/hash came from Hugging Face's official model metadata, not from a local inference test.
+
+## Runtime and limitations
+
+- [llama.cpp b5046](https://github.com/ggml-org/llama.cpp/tree/74d4f5b041ad837153b0e90fc864b8290e01d8d5), MIT, pinned commit `74d4f5b041ad837153b0e90fc864b8290e01d8d5`. Upstream API/example reviewed before writing JNI. Runtime source is fetched and compiled only in CI; license is packaged in APK assets and included in the artifact.
+- CPU-only baseline, up to 4 threads, context 1536 tokens, at most 512 output tokens, seed 42, top-k 40, top-p 0.9, temperature 0.7. Three-minute timeout; exact timing includes model load. Model/context/sampler allocations are released after each attempt, success or failure.
+- Target approximately 120 English words, with a title and a complete happy ending. The smaller 0.5B model may struggle with coherence and instruction-following; this is a hardware/quality experiment, not a claim that 8 GB RAM guarantees speed or quality. Missing/wrong model and failed/cancelled generation produce explicit errors, with no fake fallback story. Token-limit endings are labelled unfinished.
+- Plain story ideas are bounded to 240 characters. Role-control tokens, selected unsafe themes and obvious instruction overrides are rejected. The model uses its own chat template with separate system/user roles. Output screening is a limited conservative check, not a safety guarantee. Every result stays parent-only, even if no keyword was detected. There is no child shelf, auto-approval, saving, translation or audio in this task.
+- Parent confirmation prevents accidental entry, not access by a determined device owner. No personal data in diagnostics; native log output is suppressed. Model stored in no-backup private files; no broad storage permission.
+
+## Validation protocol
+
+CI: `./gradlew --no-daemon --console=plain assembleDebug testDebugUnitTest lintDebug`. Unit tests cover input bounds, unsafe/override requests, malformed output and exact model acceptance. Unit tests do not load model weights or claim inference feasibility.
+
+Phone checks (NOT RUN until reported): import correct model; reject a wrong file; cold-start with imported model; generate two distinct ideas and review relevance/coherence; cancel generation; retry; rotate during generation; leave app during generation; force-stop/reopen; repeat offline. Record elapsed time shown on screen. No generation/quality benchmark is claimed from a green CI build.

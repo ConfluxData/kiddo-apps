@@ -1,0 +1,133 @@
+#include <jni.h>
+#include "llama.h"
+#include <algorithm>
+#include <atomic>
+#include <chrono>
+#include <memory>
+#include <mutex>
+#include <stdexcept>
+#include <string>
+#include <thread>
+#include <vector>
+
+namespace {
+std::atomic<bool> cancelled{false};
+std::once_flag initialized;
+std::mutex inference_mutex;
+using Clock = std::chrono::steady_clock;
+struct Deadline { Clock::time_point end; };
+bool should_abort(void *data) {
+    return cancelled.load() || Clock::now() > static_cast<Deadline *>(data)->end;
+}
+bool load_progress(float, void *data) { return !should_abort(data); }
+void discard_log(ggml_log_level, const char *, void *) {}
+
+std::string bytes(JNIEnv *env, jbyteArray value) {
+    const jsize n = env->GetArrayLength(value);
+    std::string result(n, '\0');
+    env->GetByteArrayRegion(value, 0, n, reinterpret_cast<jbyte *>(result.data()));
+    return result;
+}
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_confluxdata_storyshelf_NativeStory_resetCancellation(JNIEnv *env, jobject) {
+    std::unique_lock<std::mutex> lock(inference_mutex, std::try_to_lock);
+    if (!lock.owns_lock()) {
+        env->ThrowNew(env->FindClass("java/lang/IllegalStateException"), "Previous generation is still stopping. Retry shortly.");
+        return;
+    }
+    cancelled.store(false);
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_confluxdata_storyshelf_NativeStory_cancel(JNIEnv *, jobject) {
+    cancelled.store(true);
+}
+
+extern "C" JNIEXPORT jbyteArray JNICALL
+Java_com_confluxdata_storyshelf_NativeStory_generate(
+        JNIEnv *env, jobject, jbyteArray path_bytes, jbyteArray system_bytes, jbyteArray idea_bytes) {
+    try {
+        std::unique_lock<std::mutex> lock(inference_mutex, std::try_to_lock);
+        if (!lock.owns_lock()) throw std::runtime_error("Another generation is running. Retry shortly.");
+        std::call_once(initialized, [] {
+            llama_log_set(discard_log, nullptr);
+            llama_backend_init();
+        });
+        Deadline deadline{Clock::now() + std::chrono::minutes(3)};
+        if (should_abort(&deadline)) throw std::runtime_error("Generation cancelled.");
+        const auto path = bytes(env, path_bytes);
+        const auto system = bytes(env, system_bytes);
+        const auto idea = bytes(env, idea_bytes);
+        auto mp = llama_model_default_params();
+        mp.n_gpu_layers = 0;
+        mp.progress_callback = load_progress;
+        mp.progress_callback_user_data = &deadline;
+        std::unique_ptr<llama_model, decltype(&llama_model_free)> model(
+            llama_model_load_from_file(path.c_str(), mp), llama_model_free);
+        if (!model) throw std::runtime_error("Model could not load, or generation was cancelled. Close other apps and retry.");
+        const llama_vocab *vocab = llama_model_get_vocab(model.get());
+        const char *tmpl = llama_model_chat_template(model.get(), nullptr);
+        if (!tmpl) throw std::runtime_error("The model has no supported chat template.");
+        const llama_chat_message messages[] = {{"system", system.c_str()}, {"user", idea.c_str()}};
+        std::vector<char> formatted(8192);
+        int size = llama_chat_apply_template(tmpl, messages, 2, true, formatted.data(), formatted.size());
+        if (size <= 0 || size >= static_cast<int>(formatted.size())) {
+            throw std::runtime_error("Unsupported or oversized model prompt.");
+        }
+        const int count = -llama_tokenize(vocab, formatted.data(), size, nullptr, 0, true, true);
+        if (count <= 0 || count > 768) throw std::runtime_error("Please use a shorter story idea.");
+        std::vector<llama_token> tokens(count);
+        if (llama_tokenize(vocab, formatted.data(), size, tokens.data(), count, true, true) != count) {
+            throw std::runtime_error("The story idea could not be tokenized.");
+        }
+        auto cp = llama_context_default_params();
+        cp.n_ctx = 1536;
+        cp.n_batch = 768;
+        cp.n_ubatch = 128;
+        cp.n_threads = cp.n_threads_batch = std::max(1u, std::min(4u, std::thread::hardware_concurrency()));
+        cp.abort_callback = should_abort;
+        cp.abort_callback_data = &deadline;
+        std::unique_ptr<llama_context, decltype(&llama_free)> context(
+            llama_init_from_model(model.get(), cp), llama_free);
+        if (!context) throw std::runtime_error("Not enough memory for the story context. Close other apps and retry.");
+        std::unique_ptr<llama_sampler, decltype(&llama_sampler_free)> sampler(
+            llama_sampler_chain_init(llama_sampler_chain_default_params()), llama_sampler_free);
+        if (!sampler) throw std::runtime_error("Could not initialize generation.");
+        llama_sampler_chain_add(sampler.get(), llama_sampler_init_top_k(40));
+        llama_sampler_chain_add(sampler.get(), llama_sampler_init_top_p(0.9f, 1));
+        llama_sampler_chain_add(sampler.get(), llama_sampler_init_temp(0.7f));
+        llama_sampler_chain_add(sampler.get(), llama_sampler_init_dist(42));
+        auto batch = llama_batch_get_one(tokens.data(), tokens.size());
+        std::string output;
+        bool complete = false;
+        llama_token next = 0;
+        for (int i = 0; i < 512; ++i) {
+            if (should_abort(&deadline)) throw std::runtime_error("Cancelled or timed out after three minutes. Try a shorter idea.");
+            if (llama_decode(context.get(), batch) != 0) {
+                throw std::runtime_error("Generation stopped. It may have been cancelled or the phone may be low on memory.");
+            }
+            next = llama_sampler_sample(sampler.get(), context.get(), -1);
+            if (llama_vocab_is_eog(vocab, next)) { complete = true; break; }
+            char piece[512];
+            int n = llama_token_to_piece(vocab, next, piece, sizeof(piece), 0, false);
+            if (n < 0) throw std::runtime_error("Invalid model output token.");
+            output.append(piece, n);
+            batch = llama_batch_get_one(&next, 1);
+        }
+        if (should_abort(&deadline)) throw std::runtime_error("Generation cancelled or timed out.");
+        // Byte 0 is completion status; the remaining bytes use standard UTF-8.
+        std::string result(1, complete ? '\0' : '\1');
+        result += output;
+        jbyteArray answer = env->NewByteArray(result.size());
+        if (answer) env->SetByteArrayRegion(answer, 0, result.size(), reinterpret_cast<const jbyte *>(result.data()));
+        return answer;
+    } catch (const std::exception &e) {
+        env->ThrowNew(env->FindClass("java/lang/IllegalStateException"), e.what());
+        return nullptr;
+    } catch (...) {
+        env->ThrowNew(env->FindClass("java/lang/IllegalStateException"), "Local generation failed.");
+        return nullptr;
+    }
+}

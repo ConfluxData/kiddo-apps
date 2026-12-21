@@ -18,3 +18,6 @@ local.properties
 *.mp3
 *.m4a
 StoryShelf_Codex_Starter_v*.zip
+third_party/llama.cpp/
+.cxx/
+**/.cxx/
