@@ -29,11 +29,11 @@ No Play Store publication is needed for direct APK testing. Debug keys can diffe
 
 ## Validation status
 
-Generation diagnostics **build, 15 unit tests, lint and native optimization checks PASS** in [CI 50821592918](https://github.com/ConfluxData/kiddo-apps/actions/runs/50821592918) at `6b824d5` (2026-12-21, job 3m47s). [Download the updated APK](https://github.com/ConfluxData/kiddo-apps/actions/runs/50821592918/artifacts/17445364168), three-day retention. APK 30,654,792 bytes; downloaded checksum/ZIP integrity and effective `-O3` compiler flags passed. INTERNET permission is present for explicit parent-started model setup; no story idea/text is sent.
+Settings/reusable model **build, 24 unit tests, lint and native optimization checks PASS** in [CI 50826721532](https://github.com/ConfluxData/kiddo-apps/actions/runs/50826721532) at `349e62c` (2026-12-21, job 3m53s). [Download v0.6 APK](https://github.com/ConfluxData/kiddo-apps/actions/runs/50826721532/artifacts/17450040469), three-day retention. APK 30,737,624 bytes; downloaded checksum/ZIP integrity and effective `-O3` compiler flags passed. INTERNET permission is present for explicit parent-started model setup; no story idea/text is sent.
 
 This version keeps the screen awake while busy and shows generation phase, elapsed seconds and actual token count. It distinguishes native timeout, cancellation, working-memory allocation, context and other decode failures. The three-minute limit requests cancellation; stopping may take longer while native work unwinds. Manual screen locking/backgrounding still cancels this foreground lab.
 
-The previous phone attempt exceeded three minutes and returned a generic decode failure with the screen on and no user cancellation. Its cause is unconfirmed. The updated build's physical speed, progress, cancellation and story quality need phone validation. A green workflow proves build/fixture/compiler checks, not successful inference. Future builds appear under the Actions link above.
+Prior phone reports include generic decode failure, reaching the old token cap, and freeze/flicker. Their exact causes/build versions are unconfirmed. The new folder picker/reinstall flow, rolling context, phone speed/quality and UI responsiveness need device validation. A green workflow proves build/fixture/compiler checks. Future builds appear under the Actions link above.
 
 ## Build provenance
 
