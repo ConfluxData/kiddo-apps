@@ -27,13 +27,9 @@ No Play Store account, listing or publication is needed for direct APK testing. 
 
 ## Validation status
 
-The original greeting/button APK passed build/lint in [CI run 50808926750](https://github.com/ConfluxData/kiddo-apps/actions/runs/50808926750) and its phone installation/basic use was confirmed by the user. That APK does not generate stories.
+In-app setup **build, 15 unit tests and lint PASS** in [CI 50817179353](https://github.com/ConfluxData/kiddo-apps/actions/runs/50817179353) at `0d6819b` (2026-12-21, job 3m37s). [Download the updated APK](https://github.com/ConfluxData/kiddo-apps/actions/runs/50817179353/artifacts/17444342487), three-day retention. APK 33,716,432 bytes; downloaded checksum and ZIP integrity passed. INTERNET permission is present for explicit parent-started model setup; no story idea/text is sent.
 
-The import-only Story Lab **build, 7 unit tests and lint passed** in [CI 50814726516](https://github.com/ConfluxData/kiddo-apps/actions/runs/50814726516) at `9aadc87` (2026-12-21, job 3m37s). That version had no INTERNET permission. The new in-app setup version adds INTERNET only for an explicit parent-started model download; it sends no story idea or story text.
-
-In-app setup build/tests/lint and phone download checks are pending verification. Download the latest APK from Actions after its run passes.
-
-Physical inference is **NOT RUN** until tested on the phone. A green workflow proves the build, not model speed or story quality. Future builds appear under the Actions link above.
+Actual phone download and physical inference are **NOT RUN** until tested on the phone. A green workflow proves the build and fixture tests, not download behavior on the device, model speed or story quality. Future builds appear under the Actions link above.
 
 ## Build provenance
 

@@ -29,6 +29,10 @@ Setup unit tests additionally cover trusted HTTPS redirects, complete verified i
 
 Phone checks (NOT RUN until reported): import correct model; reject a wrong file; cold-start with imported model; generate two distinct ideas and review relevance/coherence; cancel generation; retry; rotate during generation; leave app during generation; force-stop/reopen; repeat offline. Record elapsed time shown on screen. No generation/quality benchmark is claimed from a green CI build.
 
-## Build evidence — 2026-12-21
+## Import-only build evidence — 2026-12-21
 
 [CI 50814726516](https://github.com/ConfluxData/kiddo-apps/actions/runs/50814726516), commit `9aadc871856761a9078717594386e430ae6da35d`: assembleDebug, 7 unit tests (0 failures, 0 ignored), lintDebug PASS; job 3m37s. [APK artifact](https://github.com/ConfluxData/kiddo-apps/actions/runs/50814726516/artifacts/17444585371), three-day retention. Downloaded APK 33,699,988 bytes, SHA-256 `eb1eabae5226f91520079c9b1f6163da510d001ed499b47ba47fd8b473f36d8b`; checksum and ZIP integrity PASS. Both packaged native libraries pass 16 KB ELF load-segment and ZIP alignment checks. Packaged manifest has no INTERNET permission string. These are artifact checks, not a physical-device inference result.
+
+## In-app setup build evidence — 2026-12-21
+
+[CI 50817179353](https://github.com/ConfluxData/kiddo-apps/actions/runs/50817179353), commit `0d6819b0865efed06cef01ccea41e1182cfd9d62`: assembleDebug, 15 unit tests (0 failures, 0 ignored), lintDebug PASS; job 3m37s. [Updated APK](https://github.com/ConfluxData/kiddo-apps/actions/runs/50817179353/artifacts/17444342487), three-day retention. APK 33,716,432 bytes, SHA-256 `5612b1753e50ed20b3cce14e9b0c3fe4737864b63829f5c0d208dfc6e6375a86`; downloaded checksum/ZIP integrity PASS. INTERNET permission present as expected for provisioning. Actual phone download, cancel/retry, restart and offline inference NOT RUN. No model weights downloaded by agent/CI; setup tests use tiny fixtures.
