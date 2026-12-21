@@ -1,6 +1,6 @@
 # StoryShelf: local story lab
 
-A native Kotlin/Jetpack Compose parent lab: enter a fictional story idea and generate a short English draft locally on an Android 16+ arm64 phone, targeting 8 GB RAM. **Start with the [Story Lab setup guide](docs/story-lab.md)**: the model is a separate, parent-controlled 491 MB download/import. No backend, accounts, cloud inference or automatic model downloads.
+A native Kotlin/Jetpack Compose parent lab: enter a fictional story idea and generate a short English draft locally on an Android 16+ arm64 phone, targeting 8 GB RAM. Open the parent lab and tap **Download model · 491 MB** once; the app downloads, verifies and installs it. Then generate stories offline. Downloads start only after the parent taps setup; no backend, accounts or cloud inference. See the [setup guide](docs/story-lab.md).
 
 ## Build without a local Android SDK
 
@@ -23,13 +23,15 @@ Standard hosted-runner compute is free for public repositories. Private reposito
 5. Open **StoryShelf Test** and follow the [model import/story prompt instructions](docs/story-lab.md).
 6. After provisioning, close and reopen in airplane mode and generate a story. This app needs no network at runtime.
 
-No Play Store account, listing or publication is needed for direct APK testing. This is a debug-signed development APK. Each fresh CI runner may create a different debug signing key: if an update reports a signature conflict, uninstall this test app before installing the next APK. Uninstalling deletes the private imported model; import it again from Downloads after reinstalling. Stable update signing will be added before we store stories.
+No Play Store account, listing or publication is needed for direct APK testing. This is a debug-signed development APK. Each fresh CI runner may create a different debug signing key: if an update reports a signature conflict, uninstall this test app before installing the next APK. Uninstalling deletes the private model; run setup again after reinstalling. Stable update signing will be added before we store stories.
 
 ## Validation status
 
 The original greeting/button APK passed build/lint in [CI run 50808926750](https://github.com/ConfluxData/kiddo-apps/actions/runs/50808926750) and its phone installation/basic use was confirmed by the user. That APK does not generate stories.
 
-Story Lab **build, 7 unit tests and lint PASS** in [CI 50814726516](https://github.com/ConfluxData/kiddo-apps/actions/runs/50814726516) at `9aadc87` (2026-12-21, job 3m37s). [Download Story Lab APK](https://github.com/ConfluxData/kiddo-apps/actions/runs/50814726516/artifacts/17444585371), available for three days. APK 33,699,988 bytes; downloaded checksum/ZIP integrity and native 16 KB ELF/ZIP alignment passed. Packaged manifest contains no INTERNET permission.
+The import-only Story Lab **build, 7 unit tests and lint passed** in [CI 50814726516](https://github.com/ConfluxData/kiddo-apps/actions/runs/50814726516) at `9aadc87` (2026-12-21, job 3m37s). That version had no INTERNET permission. The new in-app setup version adds INTERNET only for an explicit parent-started model download; it sends no story idea or story text.
+
+In-app setup build/tests/lint and phone download checks are pending verification. Download the latest APK from Actions after its run passes.
 
 Physical inference is **NOT RUN** until tested on the phone. A green workflow proves the build, not model speed or story quality. Future builds appear under the Actions link above.
 

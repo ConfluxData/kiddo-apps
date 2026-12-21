@@ -18,6 +18,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -53,11 +54,17 @@ class MainActivity : ComponentActivity() {
                             Button(onClick = lab::confirmParent) { Text("I’m the parent · open lab") }
                         } else {
                             Text("Offline English stories · Android 16+ · target 8 GB RAM")
-                            Text(if (state.modelReady) "Model ready: ${ModelSpec.NAME}" else "One-time setup: download the 491 MB Qwen 0.5B Q4_K_M model using the repository setup guide, then import it here.")
+                            Text(if (state.modelReady) "Model ready: ${ModelSpec.NAME}" else "One-time setup: download 491 MB over the internet. Leave about 600 MB free; Wi-Fi recommended. Your story ideas stay on this phone.")
+                            if (!state.modelReady) {
+                                Button(onClick = lab::downloadModel, enabled = !state.busy) {
+                                    Text("Download model · 491 MB")
+                                }
+                                Text("Downloads from Hugging Face (Qwen, Apache 2.0). Once ready, stories are generated offline. Keep this screen open during setup.")
+                            }
                             OutlinedButton(
                                 onClick = { picker.launch(arrayOf("*/*")) },
                                 enabled = !state.busy,
-                            ) { Text(if (state.modelReady) "Replace model file" else "Import model file") }
+                            ) { Text(if (state.modelReady) "Replace model file" else "Or import an existing model file") }
                             OutlinedTextField(
                                 value = state.idea,
                                 onValueChange = lab::ideaChanged,
@@ -72,7 +79,9 @@ class MainActivity : ComponentActivity() {
                             }
                             Text(state.status)
                             if (state.busy) {
-                                CircularProgressIndicator()
+                                state.downloadPercent?.let { percent ->
+                                    LinearProgressIndicator(progress = { percent / 100f }, modifier = Modifier.fillMaxWidth())
+                                } ?: CircularProgressIndicator()
                                 OutlinedButton(onClick = lab::cancel) { Text("Cancel") }
                             }
                             state.draft?.let { draft ->

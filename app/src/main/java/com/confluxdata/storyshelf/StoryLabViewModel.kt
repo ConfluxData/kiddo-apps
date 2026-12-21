@@ -5,6 +5,8 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -14,14 +16,19 @@ data class StoryLabState(
     val idea: String = "A small dragon and a squirrel learn to share a moonlit garden",
     val modelReady: Boolean = false,
     val busy: Boolean = false,
-    val status: String = "Import the story model to begin.",
+    val status: String = "Download the story model once to begin.",
+    val downloadPercent: Int? = null,
     val draft: StoryDraft? = null,
 )
 
 class StoryLabViewModel(application: Application) : AndroidViewModel(application) {
     private val models = ModelStore(application)
     private val generator: StoryGenerator = LocalStoryGenerator(models)
-    private val mutableState = MutableStateFlow(StoryLabState(modelReady = models.isReady()))
+    private val modelInitiallyReady = models.isReady()
+    private val mutableState = MutableStateFlow(StoryLabState(
+        modelReady = modelInitiallyReady,
+        status = if (modelInitiallyReady) "Model ready. Enter a story idea — generation works offline." else "Download the story model once to begin.",
+    ))
     val state = mutableState.asStateFlow()
     private var job: Job? = null
     private var nativePrepared = false
@@ -29,6 +36,35 @@ class StoryLabViewModel(application: Application) : AndroidViewModel(application
     fun confirmParent() { mutableState.value = mutableState.value.copy(parentConfirmed = true) }
     fun ideaChanged(idea: String) {
         if (!mutableState.value.busy) mutableState.value = mutableState.value.copy(idea = idea.take(StoryPolicy.MAX_IDEA), draft = null)
+    }
+
+    fun downloadModel() {
+        if (mutableState.value.busy || !mutableState.value.parentConfirmed || models.isReady()) return
+        mutableState.value = mutableState.value.copy(
+            busy = true, draft = null, downloadPercent = 0,
+            status = "Downloading model (491 MB)… Keep the app open. Cancel anytime.",
+        )
+        job = viewModelScope.launch {
+            try {
+                models.downloadModel { percent ->
+                    withContext(Dispatchers.Main.immediate) {
+                        mutableState.value = mutableState.value.copy(
+                            downloadPercent = percent,
+                            status = if (percent == 100) "Verifying model…" else "Downloading model: $percent% of 491 MB",
+                        )
+                    }
+                }
+                mutableState.value = mutableState.value.copy(modelReady = true, status = "Model ready. Enter a story idea — generation works offline.")
+            } catch (_: CancellationException) {
+                mutableState.value = mutableState.value.copy(status = "Download cancelled. Tap Download model to retry.")
+            } catch (_: java.io.IOException) {
+                mutableState.value = mutableState.value.copy(status = "Download failed. Check your connection and tap Download model to retry.")
+            } catch (e: Exception) {
+                mutableState.value = mutableState.value.copy(status = e.message ?: "Model setup failed. Retry download.")
+            } finally {
+                mutableState.value = mutableState.value.copy(busy = false, downloadPercent = null, modelReady = models.isReady())
+            }
+        }
     }
 
     fun importModel(uri: android.net.Uri) {
@@ -83,11 +119,13 @@ class StoryLabViewModel(application: Application) : AndroidViewModel(application
 
     fun cancel() {
         if (!mutableState.value.busy) return
+        models.cancelDownload()
         if (nativePrepared) generator.cancel()
         job?.cancel()
     }
 
     override fun onCleared() {
+        models.cancelDownload()
         if (nativePrepared) generator.cancel()
         super.onCleared()
     }
