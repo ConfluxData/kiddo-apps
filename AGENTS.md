@@ -1,0 +1,17 @@
+# kiddo-apps — repository rules
+
+## Build environment: GitHub CI only
+
+- Do not install, download or configure the Android SDK, Android Studio, emulator/system images, NDK, CMake or other Android build tooling on this laptop.
+- Run Android compilation, Gradle builds, lint and automated Android tests only in GitHub Actions. Do not run the Gradle wrapper locally: it can download build tools and dependencies.
+- Make source/configuration edits and lightweight static checks locally. Use the GitHub CLI to trigger and inspect CI runs and download APKs/reports.
+- Use standard GitHub-hosted runners. Keep artifact retention short and avoid paid runners or services.
+- Validate installation and interaction on the user's physical Android phone using the APK built by CI. Report phone checks as NOT RUN until actually performed.
+- Record the exact CI run URL, commit, result and artifact when reporting a build. Do not claim an APK was built from local checks alone.
+
+## Product scope
+
+- Follow the product, architecture, safety and milestone specifications in `StoryShelf_Codex_Starter/` when implementing story features. Read its `AGENTS.md` and design documents before that work.
+- Current milestone is only a minimal native Kotlin/Compose app proving GitHub CI → downloadable debug APK → phone installation. Do not expand into story generation or the full POC without a user request.
+- Keep runtime offline: no backend, cloud inference, login, analytics or API keys. Use fictional data only. Future generated/translated content requires parent approval before child access.
+- Never commit secrets, signing keys, SDK paths, model weights, generated audio or personal child data.
