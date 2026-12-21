@@ -35,7 +35,10 @@ object AudioGate {
         val oldStories = old.stories.map { listOf(it.id, it.revision, it.approved, it.complete) }
         val newStories = next.stories.map { listOf(it.id, it.revision, it.approved, it.complete) }
         val changed = oldStories != newStories || old.groups.map { it.copy(readingEntry = null) } != next.groups.map { it.copy(readingEntry = null) }
-        if (changed) { epoch++; editing = true; stopPlayback?.invoke() }
+        if (changed) {
+            epoch++; editing = true
+            try { stopPlayback?.invoke() } catch (e: Exception) { editing = false; throw e }
+        }
         return changed
     }
     fun finish() { editing = false }

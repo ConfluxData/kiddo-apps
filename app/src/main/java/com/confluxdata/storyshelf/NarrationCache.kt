@@ -41,7 +41,7 @@ class NarrationCache(private val context: Context) {
     }.getOrNull()
     fun clear() { root.listFiles()?.forEach { check(it.deleteRecursively()) { "Some cached audio couldn't be removed." } } }
 
-    suspend fun render(stories: List<SavedStory>, progress: (String) -> Unit): List<CachedNarration> = withContext(Dispatchers.IO) {
+    suspend fun render(stories: List<SavedStory>, progress: suspend (String) -> Unit): List<CachedNarration> = withContext(Dispatchers.IO) {
         require(stories.isNotEmpty() && stories.size <= 30 && stories.all { it.approved && it.complete })
         root.listFiles()?.filter { it.name.startsWith("building-") }?.forEach { it.deleteRecursively() }
         val ready = CompletableDeferred<Int>()
@@ -55,6 +55,9 @@ class NarrationCache(private val context: Context) {
                 @Deprecated("Engine compatibility callback")
                 override fun onError(utteranceId: String?) { utteranceId?.let { awaiting.remove(it)?.completeExceptionally(IllegalStateException("The offline voice could not create this section.")) } }
                 override fun onError(utteranceId: String?, errorCode: Int) = onError(utteranceId)
+                override fun onStop(utteranceId: String?, interrupted: Boolean) {
+                    utteranceId?.let { awaiting.remove(it)?.completeExceptionally(IllegalStateException("The offline voice stopped. Tap Narrate to retry.")) }
+                }
             })
             val voice = tts.voices.orEmpty().filter { v -> AudioPolicy.eligible(v.locale.language,
                 v.isNetworkConnectionRequired, v.features.orEmpty().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)) }
@@ -62,6 +65,7 @@ class NarrationCache(private val context: Context) {
                     .thenByDescending { it.quality }.thenBy { it.name }).firstOrNull()
                 ?: error("No installed offline English voice was found. A parent can add one in Android text-to-speech settings, then retry. No cloud voice was used.")
             require(tts.setVoice(voice) == TextToSpeech.SUCCESS && tts.voice?.name == voice.name) { "The installed offline voice could not be selected." }
+            require(tts.setSpeechRate(1f) == TextToSpeech.SUCCESS && tts.setPitch(1f) == TextToSpeech.SUCCESS) { "The offline voice could not use the standard reading settings." }
             val engine = tts.defaultEngine ?: error("No speech engine selected.")
             val version = context.packageManager.getPackageInfo(engine, 0).longVersionCode
             val results = mutableListOf<CachedNarration>()

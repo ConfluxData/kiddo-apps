@@ -71,7 +71,7 @@ class NarrationViewModel(application: Application) : AndroidViewModel(applicatio
         task = viewModelScope.launch {
             try {
                 val audio = cache.render(entries.map { it.second }) { message ->
-                    viewModelScope.launch { mutable.value = mutable.value.copy(status = message) }
+                    withContext(Dispatchers.Main.immediate) { mutable.value = mutable.value.copy(status = message) }
                 }
                 ensureActive()
                 check(epoch == AudioGate.epoch && !AudioGate.editing) { "The library changed. Select the story again." }
@@ -95,7 +95,12 @@ class NarrationViewModel(application: Application) : AndroidViewModel(applicatio
     }
     fun background() { if (mutable.value.preparing) task?.cancel() }
     fun cancelPreparation() { task?.cancel() }
-    fun toggle() { controller?.let { if (it.isPlaying) it.pause() else it.play() } }
+    fun toggle() { controller?.let {
+        if (it.isPlaying) it.pause() else {
+            if (it.playbackState == Player.STATE_ENDED) it.seekToDefaultPosition(0)
+            it.play()
+        }
+    } }
     fun stop() { task?.cancel(); controller?.stop(); controller?.clearMediaItems(); refresh() }
     fun seek(position: Long) { controller?.seekTo(position.coerceIn(0, mutable.value.duration)) }
     fun skip(next: Boolean) { controller?.let { if (next) it.seekToNextMediaItem() else it.seekToPreviousMediaItem() } }

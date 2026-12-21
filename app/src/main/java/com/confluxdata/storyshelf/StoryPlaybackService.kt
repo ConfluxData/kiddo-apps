@@ -1,6 +1,7 @@
 package com.confluxdata.storyshelf
 
 import android.content.Intent
+import android.app.PendingIntent
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -16,6 +17,7 @@ import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionResult
+import androidx.media3.session.SessionError
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.SettableFuture
@@ -38,7 +40,9 @@ class StoryPlaybackService : MediaSessionService() {
             setHandleAudioBecomingNoisy(true)
             setWakeMode(C.WAKE_MODE_LOCAL)
         }
-        session = MediaSession.Builder(this, player).setCallback(object : MediaSession.Callback {
+        val openApp = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        session = MediaSession.Builder(this, player).setSessionActivity(openApp).setCallback(object : MediaSession.Callback {
             override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
                 if (controller.uid != applicationInfo.uid && !controller.isTrusted) return MediaSession.ConnectionResult.reject()
                 val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
@@ -53,9 +57,9 @@ class StoryPlaybackService : MediaSessionService() {
             override fun onCustomCommand(session: MediaSession, controller: MediaSession.ControllerInfo,
                 customCommand: SessionCommand, args: Bundle): ListenableFuture<SessionResult> {
                 if (controller.uid != applicationInfo.uid || customCommand.customAction != SLEEP)
-                    return Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_PERMISSION_DENIED))
+                    return Futures.immediateFuture(SessionResult(SessionError.ERROR_PERMISSION_DENIED))
                 val minutes = args.getInt("minutes")
-                if (minutes !in listOf(0, 5, 10, 20, 30)) return Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_BAD_VALUE))
+                if (minutes !in listOf(0, 5, 10, 20, 30)) return Futures.immediateFuture(SessionResult(SessionError.ERROR_BAD_VALUE))
                 handler.removeCallbacks(sleep)
                 deadline = if (minutes == 0) 0 else SystemClock.elapsedRealtime() + minutes * 60_000L
                 if (minutes > 0) handler.postDelayed(sleep, minutes * 60_000L)
@@ -99,7 +103,12 @@ class StoryPlaybackService : MediaSessionService() {
         }).build()
         AudioGate.stopPlayback = stopAudio
         player.addListener(object : Player.Listener {
-            override fun onIsPlayingChanged(isPlaying: Boolean) { saveResume() }
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                if (isPlaying && deadline > 0 && SystemClock.elapsedRealtime() >= deadline) {
+                    handler.removeCallbacks(sleep); sleep.run()
+                }
+                saveResume()
+            }
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) { saveResume() }
         })
         scope.launch { while (isActive) { delay(5000); saveResume() } }
@@ -107,6 +116,10 @@ class StoryPlaybackService : MediaSessionService() {
     private fun saveResume() {
         val item = player.currentMediaItem ?: return
         val queue = item.mediaMetadata.extras?.getString("queue") ?: return
+        if (player.playbackState == Player.STATE_ENDED) {
+            getSharedPreferences("listening-progress", MODE_PRIVATE).edit().remove("$queue/item").remove("$queue/position").apply()
+            return
+        }
         getSharedPreferences("listening-progress", MODE_PRIVATE).edit().putString("$queue/item", item.mediaId)
             .putLong("$queue/position", player.currentPosition.coerceAtLeast(0)).apply()
     }
