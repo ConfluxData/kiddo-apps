@@ -1,5 +1,7 @@
 # Family UI — first Android slice (0.8)
 
+Historical scope for 0.8. The next [0.9 listening/collections/playlists slice](listening-playlists.md) delivers additional features listed as pending below; it does not establish phone validation for either slice.
+
 Implements the approved visual direction: warm paper, forest green, serif headings and an original generated watercolor banner. Source asset: app/src/main/res/drawable-nodpi/story_banner.png, created with built-in image_gen on 2026-12-22; no remote image fetching. It is decorative, not a generated illustration for each story. Profile avatars are text choices in this slice.
 
 ## Included
