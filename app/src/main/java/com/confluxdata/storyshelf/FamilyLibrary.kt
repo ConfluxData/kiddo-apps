@@ -8,9 +8,16 @@ data class SavedStory(
     val title: String, val text: String, val approved: Boolean = false,
     val complete: Boolean = true, val position: Int = 0, val revision: Int = 1,
 )
+enum class GroupKind { COLLECTION, PLAYLIST }
+data class StoryEntry(val id: String = UUID.randomUUID().toString(), val storyId: String)
+data class StoryGroup(
+    val id: String = UUID.randomUUID().toString(), val profileId: String, val title: String,
+    val kind: GroupKind, val entries: List<StoryEntry> = emptyList(), val readingEntry: String? = null,
+)
 data class FamilyLibrary(
     val profiles: List<ChildProfile> = emptyList(), val stories: List<SavedStory> = emptyList(),
     val fontSize: Int = 22, val appearance: String = "Sepia",
+    val groups: List<StoryGroup> = emptyList(),
 ) {
     fun checked(): FamilyLibrary {
         require(profiles.size <= 3) { "A family can have up to three profiles." }
@@ -20,6 +27,14 @@ data class FamilyLibrary(
         require(fontSize in 16..32 && appearance in listOf("Light", "Sepia", "Dark"))
         require(stories.all { s -> profiles.any { it.id == s.profileId } && s.title.length in 1..100 &&
             s.text.length in 1..1_000_000 && s.position in 0..s.text.length && s.revision > 0 && (!s.approved || s.complete) })
+        require(groups.size <= 100 && groups.map { it.id }.distinct().size == groups.size)
+        require(groups.all { g ->
+            profiles.any { it.id == g.profileId } && g.title.isNotBlank() && g.title.length <= 60 &&
+                g.entries.size <= 30 && g.entries.map { it.id }.distinct().size == g.entries.size &&
+                g.entries.all { e -> stories.any { it.id == e.storyId && it.profileId == g.profileId } } &&
+                (g.readingEntry == null || g.entries.any { it.id == g.readingEntry }) &&
+                (g.kind == GroupKind.PLAYLIST || g.entries.map { it.storyId }.distinct().size == g.entries.size)
+        }) { "A collection contains invalid or cross-profile entries." }
         return this
     }
     fun addProfile(name: String, avatar: Int): FamilyLibrary {
@@ -38,8 +53,46 @@ data class FamilyLibrary(
         require(StoryPolicy.validateDraft(story.text) == null && StoryPolicy.validateIdea(story.title) == null) { "The content screen held this draft back." }
         return copy(stories = stories.map { if (it.id == id) it.copy(approved = true) else it }).checked()
     }
-    fun delete(id: String) = copy(stories = stories.filterNot { it.id == id }).checked()
+    fun delete(id: String) = copy(stories = stories.filterNot { it.id == id }, groups = groups.map { g ->
+        val kept = g.entries.filterNot { it.storyId == id }
+        g.copy(entries = kept, readingEntry = g.readingEntry?.takeIf { item -> kept.any { it.id == item } })
+    }).checked()
     fun progress(id: String, position: Int) = copy(stories = stories.map {
         if (it.id == id && it.approved) it.copy(position = position.coerceIn(0, it.text.length)) else it
     }).checked()
+    fun createGroup(profile: String, title: String, kind: GroupKind) = copy(groups = groups +
+        StoryGroup(profileId = profile, title = title.trim(), kind = kind)).checked()
+    fun deleteGroup(id: String) = copy(groups = groups.filterNot { it.id == id }).checked()
+    fun addToGroup(groupId: String, storyId: String): FamilyLibrary {
+        val group = groups.first { it.id == groupId }
+        require(shelf(group.profileId).any { it.id == storyId }) { "Only an approved story from this profile can be added." }
+        return copy(groups = groups.map { if (it.id == groupId) it.copy(entries = it.entries + StoryEntry(storyId = storyId)) else it }).checked()
+    }
+    fun removeEntry(groupId: String, entryId: String) = copy(groups = groups.map {
+        if (it.id == groupId) it.copy(entries = it.entries.filterNot { e -> e.id == entryId },
+            readingEntry = it.readingEntry?.takeUnless { id -> id == entryId }) else it
+    }).checked()
+    fun moveEntry(groupId: String, entryId: String, direction: Int): FamilyLibrary {
+        require(direction == -1 || direction == 1)
+        return copy(groups = groups.map { g ->
+            if (g.id != groupId) g else {
+                val index = g.entries.indexOfFirst { it.id == entryId }
+                val target = index + direction
+                if (index < 0 || target !in g.entries.indices) g else {
+                    val reordered = g.entries.toMutableList()
+                    java.util.Collections.swap(reordered, index, target)
+                    g.copy(entries = reordered)
+                }
+            }
+        }).checked()
+    }
+    fun resolve(groupId: String): List<Pair<StoryEntry, SavedStory>> {
+        val group = groups.firstOrNull { it.id == groupId } ?: return emptyList()
+        val approved = shelf(group.profileId).associateBy { it.id }
+        return group.entries.mapNotNull { e -> approved[e.storyId]?.let { e to it } }
+    }
+    fun readingGroup(groupId: String, entryId: String): FamilyLibrary {
+        require(resolve(groupId).any { it.first.id == entryId })
+        return copy(groups = groups.map { if (it.id == groupId) it.copy(readingEntry = entryId) else it }).checked()
+    }
 }

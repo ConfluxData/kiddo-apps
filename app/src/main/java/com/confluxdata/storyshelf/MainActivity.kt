@@ -25,26 +25,29 @@ import androidx.lifecycle.ViewModelProvider
 import java.text.NumberFormat
 import java.util.Locale
 
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 class MainActivity : ComponentActivity() {
     private val lab by lazy { ViewModelProvider(this)[StoryLabViewModel::class.java] }
     private val family by lazy { ViewModelProvider(this)[FamilyViewModel::class.java] }
+    private val narration by lazy { ViewModelProvider(this)[NarrationViewModel::class.java] }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
             val state by lab.state.collectAsState()
-            DisposableEffect(state.busy) {
-                if (state.busy) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            val audio by narration.state.collectAsState()
+            DisposableEffect(state.busy, audio.preparing) {
+                if (state.busy || audio.preparing) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 onDispose { window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
             }
-            FamilyApp(family, lab)
+            FamilyApp(family, lab, narration)
         }
     }
 
     override fun onStop() {
-        if (!isChangingConfigurations) { lab.cancel(); lab.lockParent(); family.lock() }
+        if (!isChangingConfigurations) { lab.cancel(); lab.lockParent(); family.lock(); narration.background() }
         super.onStop()
     }
 }

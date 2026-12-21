@@ -67,14 +67,15 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
             val current = mutable.value
             if (parentRequired && !current.parent) return@withLock
             mutable.value = current.copy(saving = true, error = null)
+            var audioChange = false
             try {
-                val updated = withContext(Dispatchers.IO) {
-                    transform(current.library).also { if (it != current.library) store.write(it) }
-                }
+                val updated = transform(current.library)
+                audioChange = AudioGate.begin(current.library, updated)
+                withContext(Dispatchers.IO) { if (updated != current.library) store.write(updated) }
                 mutable.value = mutable.value.copy(library = updated)
                 done()
             } catch (e: Exception) { mutable.value = mutable.value.copy(error = e.message ?: "Could not save. Your previous library is unchanged.") }
-            finally { mutable.value = mutable.value.copy(saving = false) }
+            finally { if (audioChange) AudioGate.finish(); mutable.value = mutable.value.copy(saving = false) }
             }
         }
     }
@@ -90,4 +91,10 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
     fun appearance(size: Int, theme: String) = update(parentRequired = false) {
         it.copy(fontSize = size.coerceIn(16, 32), appearance = theme).checked()
     }
+    fun createGroup(profile: String, title: String, kind: GroupKind) = update { it.createGroup(profile, title, kind) }
+    fun deleteGroup(id: String) = update { it.deleteGroup(id) }
+    fun addToGroup(group: String, story: String) = update { it.addToGroup(group, story) }
+    fun removeEntry(group: String, entry: String) = update { it.removeEntry(group, entry) }
+    fun moveEntry(group: String, entry: String, direction: Int) = update { it.moveEntry(group, entry, direction) }
+    fun readingGroup(group: String, entry: String) = update(parentRequired = false) { it.readingGroup(group, entry) }
 }

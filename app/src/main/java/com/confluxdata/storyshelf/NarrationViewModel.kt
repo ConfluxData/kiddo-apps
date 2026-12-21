@@ -1,0 +1,115 @@
+package com.confluxdata.storyshelf
+
+import android.app.Application
+import android.content.ComponentName
+import android.os.Bundle
+import android.os.SystemClock
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionToken
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+data class ListeningState(
+    val connected: Boolean = false, val preparing: Boolean = false, val status: String = "",
+    val error: String? = null, val title: String = "", val playing: Boolean = false,
+    val position: Long = 0, val duration: Long = 0, val speed: Float = 1f,
+    val sleepSeconds: Long = 0, val hasAudio: Boolean = false,
+)
+@UnstableApi
+class NarrationViewModel(application: Application) : AndroidViewModel(application) {
+    private val mutable = MutableStateFlow(ListeningState())
+    val state = mutable.asStateFlow()
+    private val cache = NarrationCache(application)
+    private var controller: MediaController? = null
+    private val future = MediaController.Builder(application, SessionToken(application,
+        ComponentName(application, StoryPlaybackService::class.java))).buildAsync()
+    private var task: Job? = null
+    init {
+        future.addListener({
+            try {
+                controller = future.get().also { player -> player.addListener(object : Player.Listener {
+                    override fun onEvents(player: Player, events: Player.Events) { refresh() }
+                    override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                        mutable.value = mutable.value.copy(error = "Audio couldn't be played. Tap Narrate to recreate missing audio, or ask a parent to check the offline voice.")
+                    }
+                }) }
+                refresh()
+            } catch (_: Exception) { mutable.value = mutable.value.copy(error = "The audio player couldn't connect. Close and reopen StoryShelf to retry.") }
+        }, application.mainExecutor)
+        viewModelScope.launch { while (isActive) { delay(500); refresh() } }
+    }
+    private fun refresh() {
+        val player = controller ?: return
+        val deadline = player.sessionExtras.getLong("sleepDeadline")
+        mutable.value = mutable.value.copy(connected = true, title = player.currentMediaItem?.mediaMetadata?.title?.toString().orEmpty(),
+            playing = player.isPlaying, position = player.currentPosition.coerceAtLeast(0),
+            duration = player.duration.takeUnless { it == C.TIME_UNSET }?.coerceAtLeast(0) ?: 0,
+            speed = player.playbackParameters.speed, sleepSeconds = if (deadline > 0) ((deadline - SystemClock.elapsedRealtime()) / 1000).coerceAtLeast(0) else 0,
+            hasAudio = player.mediaItemCount > 0)
+    }
+    fun narrate(library: FamilyLibrary, profile: String, story: SavedStory) = start(library, profile, story.id,
+        listOf(StoryEntry(id = story.id, storyId = story.id) to story))
+    fun narrateGroup(library: FamilyLibrary, group: StoryGroup) = start(library, group.profileId, group.id, library.resolve(group.id))
+    private fun start(library: FamilyLibrary, profile: String, queue: String, entries: List<Pair<StoryEntry, SavedStory>>) {
+        val player = controller ?: return
+        if (task?.isActive == true || AudioGate.editing) return
+        if (entries.isEmpty() || entries.any { (_, story) -> library.shelf(profile).none { it.id == story.id && it.revision == story.revision } }) {
+            mutable.value = mutable.value.copy(error = "This queue has no approved stories ready to narrate."); return
+        }
+        player.pause()
+        val epoch = AudioGate.epoch
+        mutable.value = mutable.value.copy(preparing = true, error = null, status = "Checking installed offline English voices…")
+        task = viewModelScope.launch {
+            try {
+                val audio = cache.render(entries.map { it.second }) { message ->
+                    viewModelScope.launch { mutable.value = mutable.value.copy(status = message) }
+                }
+                ensureActive()
+                check(epoch == AudioGate.epoch && !AudioGate.editing) { "The library changed. Select the story again." }
+                val items = entries.zip(audio).flatMap { (entry, narration) ->
+                    narration.durations.indices.map { index -> MediaItem.Builder()
+                        .setMediaId("${narration.key}/$index/${entry.first.id}")
+                        .setMediaMetadata(MediaMetadata.Builder().setExtras(Bundle().apply { putString("queue", queue) }).build()).build() }
+                }
+                val prefs = getApplication<Application>().getSharedPreferences("listening-progress", Application.MODE_PRIVATE)
+                val last = prefs.getString("$queue/item", null)
+                val startIndex = items.indexOfFirst { it.mediaId == last }.coerceAtLeast(0)
+                val position = if (items[startIndex].mediaId == last) prefs.getLong("$queue/position", 0).coerceAtLeast(0) else 0
+                player.setMediaItems(items, startIndex, position); player.prepare(); player.play()
+                mutable.value = mutable.value.copy(status = "Offline narration ready")
+            } catch (e: CancellationException) {
+                mutable.value = mutable.value.copy(status = if (e is TimeoutCancellationException) "Audio preparation timed out. Try a shorter story." else "Audio preparation stopped. Tap Narrate to retry.")
+            } catch (e: Exception) {
+                mutable.value = mutable.value.copy(error = e.message ?: "Offline narration couldn't be prepared.")
+            } finally { mutable.value = mutable.value.copy(preparing = false) }
+        }
+    }
+    fun background() { if (mutable.value.preparing) task?.cancel() }
+    fun cancelPreparation() { task?.cancel() }
+    fun toggle() { controller?.let { if (it.isPlaying) it.pause() else it.play() } }
+    fun stop() { task?.cancel(); controller?.stop(); controller?.clearMediaItems(); refresh() }
+    fun seek(position: Long) { controller?.seekTo(position.coerceIn(0, mutable.value.duration)) }
+    fun skip(next: Boolean) { controller?.let { if (next) it.seekToNextMediaItem() else it.seekToPreviousMediaItem() } }
+    fun speed(speed: Float) { if (speed in listOf(.75f, 1f, 1.25f, 1.5f)) controller?.setPlaybackSpeed(speed) }
+    fun timer(minutes: Int) { controller?.sendCustomCommand(SessionCommand(StoryPlaybackService.SLEEP, Bundle.EMPTY), Bundle().apply { putInt("minutes", minutes) }) }
+    fun clearCache(parent: Boolean) {
+        if (!parent || mutable.value.preparing) return
+        AudioGate.invalidate(); stop()
+        task = viewModelScope.launch {
+            mutable.value = mutable.value.copy(preparing = true, error = null, status = "Clearing cached audio…")
+            try { withContext(Dispatchers.IO) { cache.clear() }; mutable.value = mutable.value.copy(status = "Cached audio cleared. Stories are unchanged.") }
+            catch (_: Exception) { mutable.value = mutable.value.copy(error = "Some audio couldn't be cleared. Retry after playback stops.") }
+            finally { mutable.value = mutable.value.copy(preparing = false) }
+        }
+    }
+    override fun onCleared() { task?.cancel(); MediaController.releaseFuture(future); super.onCleared() }
+}

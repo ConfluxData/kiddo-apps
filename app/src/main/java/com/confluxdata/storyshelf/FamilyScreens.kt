@@ -38,9 +38,11 @@ private val Paper = Color(0xFFFAF6ED)
 private val Green = Color(0xFF24483F)
 private val Ink = Color(0xFF2E3029)
 
-@Composable fun FamilyApp(family: FamilyViewModel, lab: StoryLabViewModel) {
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+@Composable fun FamilyApp(family: FamilyViewModel, lab: StoryLabViewModel, narration: NarrationViewModel) {
     val state by family.state.collectAsState()
     val labState by lab.state.collectAsState()
+    val listening by narration.state.collectAsState()
     val modelPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) lab.selectedModelFile(uri, false)
     }
@@ -53,6 +55,8 @@ private val Ink = Color(0xFF2E3029)
     var gate by remember { mutableStateOf(false) }
     var changePin by remember { mutableStateOf(false) }
     var storyId by rememberSaveable { mutableStateOf<String?>(null) }
+    var readingGroup by rememberSaveable { mutableStateOf<String?>(null) }
+    var readingEntry by rememberSaveable { mutableStateOf<String?>(null) }
     val parentPage = page in listOf("manage", "create", "review", "settings")
     LaunchedEffect(state.parent) {
         if (state.parent) { lab.confirmParent(); gate = false }
@@ -80,9 +84,17 @@ private val Ink = Color(0xFF2E3029)
             else {
                 val selected = state.library.profiles.firstOrNull { it.id == state.selectedProfile }
                 val readStory = state.library.shelf(state.selectedProfile ?: "").firstOrNull { it.id == storyId }
-                BackHandler(page != "profiles") { if (!labState.busy) page = if (page == "reader") "shelf" else "profiles" }
+                val openEntry: (String, StoryEntry, SavedStory) -> Unit = { group, entry, story ->
+                    readingGroup = group; readingEntry = entry.id; storyId = story.id
+                    family.readingGroup(group, entry.id); page = "reader"
+                }
+                val next = readingGroup?.let { group -> state.library.resolve(group)
+                    .dropWhile { it.first.id != readingEntry }.drop(1).firstOrNull() }
+                BackHandler(page != "profiles") { if (!labState.busy) page = if (page == "reader") { if (readingGroup != null) "groups" else "shelf" } else "profiles" }
                 if (page == "reader" && readStory != null) StoryReader(readStory, state.library,
-                    family::progress, family::appearance, { page = "shelf" }, state.error)
+                    family::progress, family::appearance, { page = if (readingGroup != null) "groups" else "shelf" }, state.error,
+                    listening, narration, { narration.narrate(state.library, readStory.profileId, readStory) },
+                    if (next == null) null else { { readingGroup?.let { group -> openEntry(group, next.first, next.second) } } })
                 else Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(horizontal = 20.dp)) {
                     Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("StoryShelf", style = MaterialTheme.typography.headlineMedium, color = Green, modifier = Modifier.weight(1f))
@@ -114,6 +126,11 @@ private val Ink = Color(0xFF2E3029)
                                     Text("Google Drive connection is coming in a later update.", style = MaterialTheme.typography.bodySmall)
                                 }
                                 ParentLab(labState, lab, true, {}, {}, false, pick, folder)
+                                PaperCard("Offline narration") {
+                                    Text("Narrate uses an installed offline English voice. Missing voices never switch to a cloud voice.")
+                                    Text("Add offline voice data in Android text-to-speech settings, then return here.", style = MaterialTheme.typography.bodySmall)
+                                    OutlinedButton(onClick = { narration.clearCache(state.parent) }, enabled = !listening.preparing) { Text("Clear cached narration") }
+                                }
                                 PaperCard("Family") {
                                     Text("${state.library.profiles.size} of 3 profiles")
                                     OutlinedButton(onClick = { changePin = true }) { Text("Change parent PIN") }
@@ -127,10 +144,15 @@ private val Ink = Color(0xFF2E3029)
                             }
                             page == "review" && state.parent -> ReviewScreen(state, family)
                             page == "manage" && state.parent -> ManageProfiles(state, family)
+                            page == "groups" && selected != null -> {
+                                TextButton(onClick = { page = "shelf" }) { Text("Back to bookshelf") }
+                                GroupScreen(state, selected, family, narration, listening, openEntry)
+                            }
                             page == "shelf" && selected != null -> {
                                 Heading("A little adventure awaits", "${selected.name}'s bookshelf")
                                 StoryBanner()
                                 TextButton(onClick = { page = "profiles" }) { Text("Switch profile") }
+                                OutlinedButton(onClick = { page = "groups" }) { Text("Collections & playlists") }
                                 val stories = state.library.shelf(selected.id)
                                 if (stories.isEmpty()) PaperCard("Your bookshelf is waiting") {
                                     Text("Stories will appear here after a parent approves them.")
@@ -139,7 +161,8 @@ private val Ink = Color(0xFF2E3029)
                                     PaperCard(story.title) {
                                         Text("English · ${if (story.position > 0) "Continue reading" else "Ready to read"}")
                                         if (story.position > 0) LinearProgressIndicator(progress = { story.position.toFloat() / story.text.length }, modifier = Modifier.fillMaxWidth())
-                                        Button(onClick = { storyId = story.id; page = "reader" }, modifier = Modifier.fillMaxWidth()) { Text(if (story.position > 0) "Continue" else "Read story") }
+                                        Button(onClick = { readingGroup = null; readingEntry = null; storyId = story.id; page = "reader" }, modifier = Modifier.fillMaxWidth()) { Text(if (story.position > 0) "Continue" else "Read story") }
+                                        OutlinedButton(onClick = { narration.narrate(state.library, selected.id, story) }, enabled = listening.connected && !listening.preparing && !state.saving) { Text("Narrate") }
                                     }
                                 }
                                 if (state.parent) Button(onClick = { page = "create" }, enabled = !labState.busy) { Text("Create a story") }
@@ -153,7 +176,7 @@ private val Ink = Color(0xFF2E3029)
                                 }
                                 state.library.profiles.forEach { profile ->
                                     PaperCard("${avatar(profile.avatar)}  ${profile.name}") {
-                                        Button(onClick = { family.selectProfile(profile.id); page = "shelf" }, modifier = Modifier.fillMaxWidth()) { Text("Open bookshelf") }
+                                        Button(onClick = { narration.stop(); readingGroup = null; readingEntry = null; family.selectProfile(profile.id); page = "shelf" }, modifier = Modifier.fillMaxWidth()) { Text("Open bookshelf") }
                                     }
                                 }
                                 Text("${state.library.profiles.size} of 3 profiles", style = MaterialTheme.typography.bodySmall)
@@ -162,6 +185,7 @@ private val Ink = Color(0xFF2E3029)
                         }
                         Spacer(Modifier.height(24.dp))
                     }
+                    ListeningControls(listening, narration)
                 }
             }
         }
@@ -268,8 +292,10 @@ private fun avatar(index: Int) = listOf("Fox", "Bear", "Owl")[index.coerceIn(0, 
         dismissButton = { TextButton(onClick = { deleting = null }) { Text("Keep story") } })
 }
 
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable private fun StoryReader(story: SavedStory, library: FamilyLibrary,
-    save: (String, Int) -> Unit, appearance: (Int, String) -> Unit, back: () -> Unit, error: String?) {
+    save: (String, Int) -> Unit, appearance: (Int, String) -> Unit, back: () -> Unit, error: String?,
+    listening: ListeningState, audio: NarrationViewModel, narrate: () -> Unit, nextStory: (() -> Unit)?) {
     var offset by rememberSaveable(story.id) { mutableIntStateOf(story.position) }
     var history by rememberSaveable(story.id) { mutableStateOf(intArrayOf()) }
     var settings by remember { mutableStateOf(false) }
@@ -339,7 +365,11 @@ private fun avatar(index: Int) = listOf("Fox", "Bear", "Owl")[index.coerceIn(0, 
         }
         Text(if (offset == 0) "English · Start of story" else "English · ${offset * 100 / story.text.length}% read", color = foreground, style = MaterialTheme.typography.bodySmall)
         LinearProgressIndicator(progress = { (offset.toFloat() / story.text.length).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
-        Text("Narration is coming in a later update.", color = foreground, style = MaterialTheme.typography.bodySmall)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = narrate, enabled = listening.connected && !listening.preparing) { Text("Narrate") }
+            nextStory?.let { TextButton(onClick = it) { Text("Next story") } }
+        }
+        ListeningControls(listening, audio)
         Spacer(Modifier.height(8.dp))
     }
 }
