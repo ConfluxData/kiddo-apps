@@ -1,5 +1,6 @@
 #include <jni.h>
 #include "llama.h"
+#include "generation_guard.h"
 #include <algorithm>
 #include <atomic>
 #include <chrono>
@@ -110,6 +111,9 @@ Java_com_confluxdata_storyshelf_NativeStory_generate(
         std::unique_ptr<llama_sampler, decltype(&llama_sampler_free)> sampler(
             llama_sampler_chain_init(llama_sampler_chain_default_params()), llama_sampler_free);
         if (!sampler) throw std::runtime_error("Could not initialize generation.");
+        // Apply before truncating the candidate distribution. sample() accepts each
+        // chosen token once, so the penalty history is updated without double-accepting.
+        llama_sampler_chain_add(sampler.get(), llama_sampler_init_penalties(256, 1.12f, 0.05f, 0.0f));
         llama_sampler_chain_add(sampler.get(), llama_sampler_init_top_k(40));
         llama_sampler_chain_add(sampler.get(), llama_sampler_init_top_p(0.9f, 1));
         llama_sampler_chain_add(sampler.get(), llama_sampler_init_temp(0.7f));
@@ -120,6 +124,11 @@ Java_com_confluxdata_storyshelf_NativeStory_generate(
         bool complete = false;
         llama_token next = 0;
         int position = 0;
+        GenerationGuard guard;
+        const auto repetition_error = [] {
+            return std::runtime_error("The model started repeating the same passage. Generation stopped after " +
+                std::to_string(generated_tokens.load()) + " tokens. No draft was saved. Try another story idea.");
+        };
         for (int i = 0; i < max_tokens; ++i) {
             if (should_abort(&deadline)) throw std::runtime_error("Cancelled or timed out after three minutes. Try a shorter idea.");
             // Keep the original instructions and a rolling recent window, rather than
@@ -148,14 +157,33 @@ Java_com_confluxdata_storyshelf_NativeStory_generate(
             }
             position += batch.n_tokens;
             next = llama_sampler_sample(sampler.get(), context.get(), -1);
-            if (llama_vocab_is_eog(vocab, next)) { complete = true; break; }
+            if (llama_vocab_is_eog(vocab, next)) {
+                const auto ending = guard.finish();
+                if (ending == GuardDecision::repetition) throw repetition_error();
+                if (ending == GuardDecision::complete) output = GenerationGuard::strip_ending(output);
+                complete = true;
+                break;
+            }
             char piece[512];
             int n = llama_token_to_piece(vocab, next, piece, sizeof(piece), 0, false);
             if (n < 0) throw std::runtime_error("Invalid model output token.");
             output.append(piece, n);
             phase.store(3);
             generated_tokens.store(i + 1);
+            const auto decision = guard.accept(std::string(piece, n));
+            if (decision == GuardDecision::repetition) throw repetition_error();
+            if (decision == GuardDecision::complete) {
+                output = GenerationGuard::strip_ending(output);
+                complete = true;
+                break;
+            }
             batch = llama_batch_get_one(&next, 1);
+        }
+        const auto ending = guard.finish();
+        if (ending == GuardDecision::repetition) throw repetition_error();
+        if (ending == GuardDecision::complete) {
+            output = GenerationGuard::strip_ending(output);
+            complete = true;
         }
         if (should_abort(&deadline)) throw std::runtime_error("Generation cancelled or timed out.");
         phase.store(4);

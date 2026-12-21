@@ -39,7 +39,7 @@ class LocalStoryGenerator(private val models: ModelStore) : StoryGenerator {
         val started = SystemClock.elapsedRealtime()
         val result = NativeStory.generate(
             models.file.absolutePath.toByteArray(Charsets.UTF_8),
-            StoryPolicy.SYSTEM.trimMargin().toByteArray(Charsets.UTF_8),
+            StoryPolicy.prompt.toByteArray(Charsets.UTF_8),
             idea.trim().toByteArray(Charsets.UTF_8), maxTokens,
         )
         currentCoroutineContext().ensureActive()
