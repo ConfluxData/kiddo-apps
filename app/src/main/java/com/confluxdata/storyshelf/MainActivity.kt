@@ -1,6 +1,7 @@
 package com.confluxdata.storyshelf
 
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -24,6 +25,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -38,6 +40,16 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             val state by lab.state.collectAsState()
+            DisposableEffect(state.busy) {
+                if (state.busy) {
+                    window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                } else {
+                    window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                }
+                onDispose {
+                    window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                }
+            }
             val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
                 if (uri != null) lab.importModel(uri)
             }
@@ -79,6 +91,7 @@ class MainActivity : ComponentActivity() {
                             }
                             Text(state.status)
                             if (state.busy) {
+                                Text("The screen stays awake while this runs. Leaving the app cancels the task.")
                                 state.downloadPercent?.let { percent ->
                                     LinearProgressIndicator(progress = { percent / 100f }, modifier = Modifier.fillMaxWidth())
                                 } ?: CircularProgressIndicator()
