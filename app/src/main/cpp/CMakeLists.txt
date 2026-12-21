@@ -6,6 +6,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 # Keep the APK debuggable while optimizing inference in its native runtime.
 set(CMAKE_C_FLAGS_DEBUG "-O3 -g" CACHE STRING "Optimized native debug build" FORCE)
 set(CMAKE_CXX_FLAGS_DEBUG "-O3 -g" CACHE STRING "Optimized native debug build" FORCE)
+add_compile_options(-O3)
 set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
 set(LLAMA_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 set(LLAMA_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
