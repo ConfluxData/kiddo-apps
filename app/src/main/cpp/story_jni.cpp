@@ -12,6 +12,8 @@
 
 namespace {
 std::atomic<bool> cancelled{false};
+std::atomic<int> phase{1};
+std::atomic<int> generated_tokens{0};
 std::once_flag initialized;
 std::mutex inference_mutex;
 using Clock = std::chrono::steady_clock;
@@ -38,6 +40,16 @@ Java_com_confluxdata_storyshelf_NativeStory_resetCancellation(JNIEnv *env, jobje
         return;
     }
     cancelled.store(false);
+    phase.store(1);
+    generated_tokens.store(0);
+}
+
+extern "C" JNIEXPORT jintArray JNICALL
+Java_com_confluxdata_storyshelf_NativeStory_progress(JNIEnv *env, jobject) {
+    const jint values[] = {phase.load(), generated_tokens.load()};
+    jintArray result = env->NewIntArray(2);
+    if (result) env->SetIntArrayRegion(result, 0, 2, values);
+    return result;
 }
 
 extern "C" JNIEXPORT void JNICALL
@@ -100,6 +112,7 @@ Java_com_confluxdata_storyshelf_NativeStory_generate(
         llama_sampler_chain_add(sampler.get(), llama_sampler_init_temp(0.7f));
         llama_sampler_chain_add(sampler.get(), llama_sampler_init_dist(42));
         auto batch = llama_batch_get_one(tokens.data(), tokens.size());
+        phase.store(2);
         std::string output;
         bool complete = false;
         llama_token next = 0;
@@ -114,9 +127,12 @@ Java_com_confluxdata_storyshelf_NativeStory_generate(
             int n = llama_token_to_piece(vocab, next, piece, sizeof(piece), 0, false);
             if (n < 0) throw std::runtime_error("Invalid model output token.");
             output.append(piece, n);
+            phase.store(3);
+            generated_tokens.store(i + 1);
             batch = llama_batch_get_one(&next, 1);
         }
         if (should_abort(&deadline)) throw std::runtime_error("Generation cancelled or timed out.");
+        phase.store(4);
         // Byte 0 is completion status; the remaining bytes use standard UTF-8.
         std::string result(1, complete ? '\0' : '\1');
         result += output;

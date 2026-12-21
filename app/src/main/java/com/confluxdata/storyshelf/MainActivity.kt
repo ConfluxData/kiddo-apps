@@ -90,6 +90,10 @@ class MainActivity : ComponentActivity() {
                                 Text("Generate story on this phone")
                             }
                             Text(state.status)
+                            state.generationProgress?.let { progress ->
+                                Text("${progress.stage.label} · ${state.generationSeconds}s elapsed")
+                                if (progress.tokens > 0) Text("${progress.tokens} tokens generated")
+                            }
                             if (state.busy) {
                                 Text("The screen stays awake while this runs. Leaving the app cancels the task.")
                                 state.downloadPercent?.let { percent ->

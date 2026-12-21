@@ -1,6 +1,7 @@
 package com.confluxdata.storyshelf
 
 import android.app.Application
+import android.os.SystemClock
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
@@ -10,6 +11,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 
 data class StoryLabState(
     val parentConfirmed: Boolean = false,
@@ -19,6 +22,9 @@ data class StoryLabState(
     val status: String = "Download the story model once to begin.",
     val downloadPercent: Int? = null,
     val draft: StoryDraft? = null,
+    val generationProgress: GenerationProgress? = null,
+    val generationSeconds: Long = 0,
+    val stopping: Boolean = false,
 )
 
 class StoryLabViewModel(application: Application) : AndroidViewModel(application) {
@@ -99,8 +105,24 @@ class StoryLabViewModel(application: Application) : AndroidViewModel(application
             mutableState.value = current.copy(status = e.message ?: "The runtime is still stopping. Retry shortly.")
             return
         }
-        mutableState.value = current.copy(busy = true, draft = null, status = "Generating locally… Keep this screen open. Cancel anytime.")
+        mutableState.value = current.copy(busy = true, draft = null, generationSeconds = 0, stopping = false,
+            generationProgress = GenerationProgress(GenerationStage.LOADING_MODEL, 0),
+            status = "Generating locally… Keep this screen open. Cancel anytime.")
         job = viewModelScope.launch {
+            val started = SystemClock.elapsedRealtime()
+            val monitor = launch {
+                while (isActive) {
+                    val seconds = (SystemClock.elapsedRealtime() - started) / 1000
+                    if (seconds >= 180 && !mutableState.value.stopping) {
+                        generator.cancel()
+                        mutableState.value = mutableState.value.copy(stopping = true,
+                            status = "Three-minute limit reached. Stopping local generation…")
+                    }
+                    mutableState.value = mutableState.value.copy(generationSeconds = seconds,
+                        generationProgress = generator.progress())
+                    delay(500)
+                }
+            }
             try {
                 val draft = generator.generate(current.idea)
                 mutableState.value = mutableState.value.copy(
@@ -112,13 +134,17 @@ class StoryLabViewModel(application: Application) : AndroidViewModel(application
             } catch (e: Exception) {
                 mutableState.value = mutableState.value.copy(status = e.message ?: "Local generation failed. Try again.")
             } finally {
-                mutableState.value = mutableState.value.copy(busy = false)
+                monitor.cancel()
+                mutableState.value = mutableState.value.copy(busy = false, generationProgress = null, stopping = false)
             }
         }
     }
 
     fun cancel() {
         if (!mutableState.value.busy) return
+        if (mutableState.value.generationProgress != null) {
+            mutableState.value = mutableState.value.copy(stopping = true, status = "Stopping local generation…")
+        }
         models.cancelDownload()
         if (nativePrepared) generator.cancel()
         job?.cancel()

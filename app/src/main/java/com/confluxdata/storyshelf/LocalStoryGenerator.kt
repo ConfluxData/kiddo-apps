@@ -10,12 +10,17 @@ internal object NativeStory {
     init { System.loadLibrary("storyshelf") }
     external fun resetCancellation()
     external fun cancel()
+    external fun progress(): IntArray
     external fun generate(path: ByteArray, system: ByteArray, idea: ByteArray): ByteArray
 }
 
 class LocalStoryGenerator(private val models: ModelStore) : StoryGenerator {
     override fun prepare() = NativeStory.resetCancellation()
     override fun cancel() = NativeStory.cancel()
+    override fun progress(): GenerationProgress {
+        val values = NativeStory.progress()
+        return GenerationProgress(GenerationStage.entries[(values[0] - 1).coerceIn(0, 3)], values[1])
+    }
 
     override suspend fun generate(idea: String): StoryDraft = withContext(Dispatchers.Default) {
         require(StoryPolicy.validateIdea(idea) == null) { "Invalid story idea." }

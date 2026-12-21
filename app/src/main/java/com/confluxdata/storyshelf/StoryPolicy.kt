@@ -35,8 +35,15 @@ object StoryPolicy {
 
 data class StoryDraft(val text: String, val complete: Boolean, val elapsedMs: Long)
 
+enum class GenerationStage(val label: String) {
+    LOADING_MODEL("Loading model"), PREPARING_IDEA("Processing story idea"),
+    WRITING_STORY("Writing story"), CHECKING_DRAFT("Checking draft"),
+}
+data class GenerationProgress(val stage: GenerationStage, val tokens: Int)
+
 interface StoryGenerator {
     fun prepare()
+    fun progress(): GenerationProgress
     suspend fun generate(idea: String): StoryDraft
     fun cancel()
 }

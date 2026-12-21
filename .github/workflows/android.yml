@@ -58,6 +58,17 @@ jobs:
           mkdir -p dist
           cp app/build/outputs/apk/debug/app-debug.apk dist/storyshelf-debug.apk
           cp third_party/llama.cpp/LICENSE dist/llama.cpp-LICENSE.txt
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          records = [entry for path in Path('app/.cxx').rglob('compile_commands.json') for entry in json.loads(path.read_text())]
+          native = [entry for entry in records if entry['file'].endswith(('/story_jni.cpp', '/src/llama.cpp', '/ggml.c'))]
+          assert native, 'Missing native compiler metadata'
+          for entry in native:
+              command = entry.get('command', ' '.join(entry.get('arguments', [])))
+              assert '-O3' in command and '-O0' not in command, entry['file']
+          Path('dist/native-build-flags.json').write_text(json.dumps(native, indent=2))
+          PY
           cd dist
           sha256sum storyshelf-debug.apk > SHA256SUMS.txt
 
