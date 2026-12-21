@@ -26,7 +26,7 @@ object StoryPolicy {
 
     // This is a conservative screen, not a safety certification. Drafts remain parent-only.
     fun validateDraft(text: String): String? = when {
-        text.length !in 80..12000 -> "The model did not produce a usable story. Try another idea."
+        text.length !in 80..1_000_000 -> "The model did not produce a usable story. Try another idea."
         restricted.containsMatchIn(text) -> "This draft was held back by the content screen. Try a gentler idea."
         "<|" in text || "<think" in text || "[INST]" in text || text.any { it.isISOControl() && it != '\n' && it != '\t' } -> "Malformed model output was held back. Please retry."
         else -> null
@@ -41,9 +41,9 @@ enum class GenerationStage(val label: String) {
 }
 data class GenerationProgress(val stage: GenerationStage, val tokens: Int)
 
-interface StoryGenerator {
+interface StoryGenerator : AutoCloseable {
     fun prepare()
     fun progress(): GenerationProgress
-    suspend fun generate(idea: String): StoryDraft
+    suspend fun generate(idea: String, maxTokens: Int): StoryDraft
     fun cancel()
 }

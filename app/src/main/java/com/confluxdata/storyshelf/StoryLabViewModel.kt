@@ -25,19 +25,60 @@ data class StoryLabState(
     val generationProgress: GenerationProgress? = null,
     val generationSeconds: Long = 0,
     val stopping: Boolean = false,
+    val folderLabel: String? = null,
+    val tokenSize: TokenSize = TokenSize.MEDIUM,
 )
 
 class StoryLabViewModel(application: Application) : AndroidViewModel(application) {
     private val models = ModelStore(application)
     private val generator: StoryGenerator = LocalStoryGenerator(models)
-    private val modelInitiallyReady = models.isReady()
     private val mutableState = MutableStateFlow(StoryLabState(
-        modelReady = modelInitiallyReady,
-        status = if (modelInitiallyReady) "Model ready. Enter a story idea — generation works offline." else "Download the story model once to begin.",
+        busy = true, folderLabel = models.folderLabel(), tokenSize = models.tokenSize(),
+        status = "Checking saved model files…",
     ))
     val state = mutableState.asStateFlow()
     private var job: Job? = null
     private var nativePrepared = false
+
+    init { checkSavedModel() }
+
+    fun changeTokenSize(size: TokenSize) {
+        if (mutableState.value.busy) return
+        models.saveTokenSize(size)
+        mutableState.value = mutableState.value.copy(tokenSize = size)
+    }
+
+    fun checkSavedModel() {
+        if (job?.isActive == true) return
+        runModelSetup { models.reuseSavedModel() }
+    }
+
+    fun selectFolder(uri: android.net.Uri) {
+        if (mutableState.value.busy || !mutableState.value.parentConfirmed) return
+        runModelSetup { models.selectFolder(uri) }
+    }
+
+    private fun runModelSetup(operation: suspend () -> Any?) {
+        mutableState.value = mutableState.value.copy(busy = true, status = "Checking model folder and verifying saved files…")
+        job = viewModelScope.launch {
+            try {
+                operation()
+                mutableState.value = mutableState.value.copy(status = when {
+                    !models.isReady() -> "Choose a model folder in Settings, then download or pick a model."
+                    !models.hasFolder() -> "Model ready on this phone. Choose a folder in Settings to keep a reusable copy."
+                    else -> "Verified model ready. You can generate offline."
+                })
+            } catch (_: CancellationException) {
+                mutableState.value = mutableState.value.copy(status = "Model check cancelled. Recheck the folder in Settings.")
+            } catch (_: SecurityException) {
+                mutableState.value = mutableState.value.copy(status = "Folder permission is unavailable. Choose the model folder again in Settings.")
+            } catch (e: Exception) {
+                mutableState.value = mutableState.value.copy(status = e.message ?: "Could not check the saved model. Choose the folder again.")
+            } finally {
+                mutableState.value = mutableState.value.copy(busy = false, modelReady = models.isReady(), folderLabel = models.folderLabel())
+            }
+        }
+    }
 
     fun confirmParent() { mutableState.value = mutableState.value.copy(parentConfirmed = true) }
     fun ideaChanged(idea: String) {
@@ -46,6 +87,10 @@ class StoryLabViewModel(application: Application) : AndroidViewModel(application
 
     fun downloadModel() {
         if (mutableState.value.busy || !mutableState.value.parentConfirmed || models.isReady()) return
+        if (!models.hasFolder()) {
+            mutableState.value = mutableState.value.copy(status = "Choose a reusable model folder in Settings first.")
+            return
+        }
         mutableState.value = mutableState.value.copy(
             busy = true, draft = null, downloadPercent = 0,
             status = "Downloading model (491 MB)… Keep the app open. Cancel anytime.",
@@ -56,7 +101,7 @@ class StoryLabViewModel(application: Application) : AndroidViewModel(application
                     withContext(Dispatchers.Main.immediate) {
                         mutableState.value = mutableState.value.copy(
                             downloadPercent = percent,
-                            status = if (percent == 100) "Verifying model…" else "Downloading model: $percent% of 491 MB",
+                            status = if (percent == 100) "Verifying and saving reusable model copy…" else "Downloading model: $percent% of 491 MB",
                         )
                     }
                 }
@@ -64,9 +109,12 @@ class StoryLabViewModel(application: Application) : AndroidViewModel(application
             } catch (_: CancellationException) {
                 mutableState.value = mutableState.value.copy(status = "Download cancelled. Tap Download model to retry.")
             } catch (_: java.io.IOException) {
-                mutableState.value = mutableState.value.copy(status = "Download failed. Check your connection and tap Download model to retry.")
+                mutableState.value = mutableState.value.copy(status = if (models.isReady())
+                    "Working model is ready, but the reusable folder copy failed. Free space or choose another folder in Settings."
+                    else "Download failed. Check your connection and tap Download model to retry.")
             } catch (e: Exception) {
-                mutableState.value = mutableState.value.copy(status = e.message ?: "Model setup failed. Retry download.")
+                mutableState.value = mutableState.value.copy(status =
+                    "${if (models.isReady()) "Working model is ready; reusable copy needs attention. " else ""}${e.message ?: "Model setup failed. Retry download."}")
             } finally {
                 mutableState.value = mutableState.value.copy(busy = false, downloadPercent = null, modelReady = models.isReady())
             }
@@ -124,7 +172,7 @@ class StoryLabViewModel(application: Application) : AndroidViewModel(application
                 }
             }
             try {
-                val draft = generator.generate(current.idea)
+                val draft = generator.generate(current.idea, current.tokenSize.maxTokens)
                 mutableState.value = mutableState.value.copy(
                     draft = draft,
                     status = if (draft.complete) "Draft ready — parent review required." else "Token limit reached — unfinished draft. Try a shorter idea.",
@@ -156,6 +204,7 @@ class StoryLabViewModel(application: Application) : AndroidViewModel(application
     override fun onCleared() {
         models.cancelDownload()
         if (nativePrepared) generator.cancel()
+        generator.close()
         super.onCleared()
     }
 }

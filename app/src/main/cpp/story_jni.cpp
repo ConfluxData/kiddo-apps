@@ -59,8 +59,11 @@ Java_com_confluxdata_storyshelf_NativeStory_cancel(JNIEnv *, jobject) {
 
 extern "C" JNIEXPORT jbyteArray JNICALL
 Java_com_confluxdata_storyshelf_NativeStory_generate(
-        JNIEnv *env, jobject, jbyteArray path_bytes, jbyteArray system_bytes, jbyteArray idea_bytes) {
+        JNIEnv *env, jobject, jbyteArray path_bytes, jbyteArray system_bytes, jbyteArray idea_bytes, jint max_tokens) {
     try {
+        if (max_tokens != 4096 && max_tokens != 20480 && max_tokens != 40960) {
+            throw std::runtime_error("Choose Small, Medium or Large in Settings.");
+        }
         std::unique_lock<std::mutex> lock(inference_mutex, std::try_to_lock);
         if (!lock.owns_lock()) throw std::runtime_error("Another generation is running. Retry shortly.");
         std::call_once(initialized, [] {
@@ -95,7 +98,7 @@ Java_com_confluxdata_storyshelf_NativeStory_generate(
             throw std::runtime_error("The story idea could not be tokenized.");
         }
         auto cp = llama_context_default_params();
-        cp.n_ctx = 1536;
+        cp.n_ctx = 4096;
         cp.n_batch = 768;
         cp.n_ubatch = 128;
         cp.n_threads = cp.n_threads_batch = std::max(1u, std::min(4u, std::thread::hardware_concurrency()));
@@ -116,8 +119,20 @@ Java_com_confluxdata_storyshelf_NativeStory_generate(
         std::string output;
         bool complete = false;
         llama_token next = 0;
-        for (int i = 0; i < 512; ++i) {
+        int position = 0;
+        for (int i = 0; i < max_tokens; ++i) {
             if (should_abort(&deadline)) throw std::runtime_error("Cancelled or timed out after three minutes. Try a shorter idea.");
+            // Keep the original instructions and a rolling recent window, rather than
+            // allocating a 40K-token KV cache when a larger output ceiling is selected.
+            if (position + batch.n_tokens > static_cast<int>(llama_n_ctx(context.get()))) {
+                const int discard = (position - count) / 2;
+                if (discard <= 0 || !llama_kv_self_can_shift(context.get()) ||
+                    !llama_kv_self_seq_rm(context.get(), 0, count, count + discard)) {
+                    throw std::runtime_error("The runtime could not extend the story context.");
+                }
+                llama_kv_self_seq_add(context.get(), 0, count + discard, position, -discard);
+                position -= discard;
+            }
             const int decode_result = llama_decode(context.get(), batch);
             if (decode_result != 0) {
                 const auto details = " (decode " + std::to_string(decode_result) + ", " +
@@ -131,6 +146,7 @@ Java_com_confluxdata_storyshelf_NativeStory_generate(
                 if (decode_result == 2) throw std::runtime_error("Native computation was aborted" + details);
                 throw std::runtime_error("Native computation failed" + details);
             }
+            position += batch.n_tokens;
             next = llama_sampler_sample(sampler.get(), context.get(), -1);
             if (llama_vocab_is_eog(vocab, next)) { complete = true; break; }
             char piece[512];

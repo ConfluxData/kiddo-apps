@@ -1,6 +1,8 @@
 # StoryShelf: local story lab
 
-A native Kotlin/Jetpack Compose parent lab: enter a fictional story idea and generate a short English draft locally on an Android 16+ arm64 phone, targeting 8 GB RAM. Open the parent lab and tap **Download model · 491 MB** once; the app downloads, verifies and installs it. Then generate stories offline. Downloads start only after the parent taps setup; no backend, accounts or cloud inference. See the [setup guide](docs/story-lab.md).
+A native Kotlin/Jetpack Compose parent lab: enter a fictional story idea and generate an English draft locally on an Android 16+ arm64 phone, targeting 8 GB RAM. In **Settings**, choose an on-device model folder, then download or pick the 491 MB model once. The verified reusable file stays in your Documents folder; startup checks it and restores a private working copy without downloading again. After reinstalling, select the same folder once to grant access again. No backend, accounts or cloud inference. See the [setup guide](docs/story-lab.md).
+
+Settings also provides **Small (4,096), Medium (20,480, default), Large (40,960)** maximum output tokens. These are ceilings, not requested story lengths. The model can end earlier; the three-minute generation limit remains. Story and Settings are separate views, with fixed navigation, keyboard-aware scrolling and a bounded reader for large drafts.
 
 ## Build without a local Android SDK
 
@@ -23,7 +25,7 @@ Standard hosted-runner compute is free for public repositories. Private reposito
 5. Open **StoryShelf Test** and follow the [model import/story prompt instructions](docs/story-lab.md).
 6. After provisioning, close and reopen in airplane mode and generate a story. This app needs no network at runtime.
 
-No Play Store account, listing or publication is needed for direct APK testing. This is a debug-signed development APK. Each fresh CI runner may create a different debug signing key: if an update reports a signature conflict, uninstall this test app before installing the next APK. Uninstalling deletes the private model; run setup again after reinstalling. Stable update signing will be added before we store stories.
+No Play Store publication is needed for direct APK testing. Debug keys can differ between CI runs; if an update conflicts, uninstall the old test app first. A model saved by this version in your chosen Documents folder survives uninstall: select that folder again after reinstalling, and the app verifies/reuses it. Uninstall still deletes the private working copy and settings. Older versions stored the only model privately, so uninstalling those versions loses it; this change cannot recover an already deleted copy. Stable signing remains future work.
 
 ## Validation status
 
