@@ -118,8 +118,18 @@ Java_com_confluxdata_storyshelf_NativeStory_generate(
         llama_token next = 0;
         for (int i = 0; i < 512; ++i) {
             if (should_abort(&deadline)) throw std::runtime_error("Cancelled or timed out after three minutes. Try a shorter idea.");
-            if (llama_decode(context.get(), batch) != 0) {
-                throw std::runtime_error("Generation stopped. It may have been cancelled or the phone may be low on memory.");
+            const int decode_result = llama_decode(context.get(), batch);
+            if (decode_result != 0) {
+                const auto details = " (decode " + std::to_string(decode_result) + ", " +
+                    std::to_string(generated_tokens.load()) + " tokens generated).";
+                if (Clock::now() >= deadline.end) {
+                    throw std::runtime_error("Generation exceeded the three-minute time limit" + details);
+                }
+                if (cancelled.load()) throw std::runtime_error("Generation was asked to stop" + details);
+                if (decode_result == -2) throw std::runtime_error("Runtime could not allocate working memory" + details);
+                if (decode_result == 1) throw std::runtime_error("The model context has no free token slots" + details);
+                if (decode_result == 2) throw std::runtime_error("Native computation was aborted" + details);
+                throw std::runtime_error("Native computation failed" + details);
             }
             next = llama_sampler_sample(sampler.get(), context.get(), -1);
             if (llama_vocab_is_eog(vocab, next)) { complete = true; break; }

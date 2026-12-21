@@ -132,7 +132,10 @@ class StoryLabViewModel(application: Application) : AndroidViewModel(application
             } catch (_: CancellationException) {
                 mutableState.value = mutableState.value.copy(status = "Cancelled. No story was saved.")
             } catch (e: Exception) {
-                mutableState.value = mutableState.value.copy(status = e.message ?: "Local generation failed. Try again.")
+                val timedOut = SystemClock.elapsedRealtime() - started >= 180000
+                mutableState.value = mutableState.value.copy(status =
+                    if (timedOut) "Generation exceeded three minutes. ${e.message ?: "The runtime stopped."}"
+                    else e.message ?: "Local generation failed. Try again.")
             } finally {
                 monitor.cancel()
                 mutableState.value = mutableState.value.copy(busy = false, generationProgress = null, stopping = false)
