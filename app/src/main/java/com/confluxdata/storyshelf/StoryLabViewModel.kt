@@ -84,6 +84,7 @@ class StoryLabViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun clearDraft() { mutableState.value = mutableState.value.copy(draft = null) }
+    fun refreshTokenSettings() { mutableState.value = mutableState.value.copy(tokenSize = models.tokenSize()) }
     fun ideaChanged(idea: String) {
         if (!mutableState.value.busy) mutableState.value = mutableState.value.copy(idea = idea.take(StoryPolicy.MAX_IDEA), draft = null)
     }

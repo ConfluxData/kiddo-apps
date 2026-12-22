@@ -1,6 +1,14 @@
 package com.confluxdata.storyshelf
 
 import android.content.Intent
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import androidx.activity.result.IntentSenderRequest
+import com.google.android.gms.auth.api.identity.AuthorizationRequest
+import com.google.android.gms.auth.api.identity.Identity
+import com.google.android.gms.common.api.Scope
+import com.google.android.gms.common.api.ApiException
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -22,10 +30,35 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
-@Composable fun FamilyApp(family: FamilyViewModel, lab: StoryLabViewModel, narration: NarrationViewModel) {
+@Composable fun FamilyApp(family: FamilyViewModel, lab: StoryLabViewModel, narration: NarrationViewModel, drive: DriveViewModel) {
     val state by family.state.collectAsState()
     val engine by lab.state.collectAsState()
     val audio by narration.state.collectAsState()
+    val cloud by drive.state.collectAsState()
+    val activity = LocalContext.current.findActivity()
+    val authorization = remember(activity) { activity?.let { Identity.getAuthorizationClient(it) } }
+    val googlePermission = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
+        val data = result.data
+        if (result.resultCode != Activity.RESULT_OK || data == null || authorization == null) drive.authorizationFailed(cancelled = true)
+        else runCatching { authorization.getAuthorizationResultFromIntent(data) }.onSuccess(drive::authorized)
+            .onFailure { drive.authorizationFailed(needsSetup = it is ApiException && it.statusCode in listOf(10, 12500)) }
+    }
+    val connectDrive: (Boolean) -> Unit = { interactive ->
+        if (authorization == null) drive.authorizationFailed()
+        else if (drive.authorizing()) authorization.authorize(AuthorizationRequest.builder()
+            .setRequestedScopes(listOf(Scope(DriveApi.SCOPE))).build())
+            .addOnSuccessListener { result ->
+                if (result.hasResolution()) {
+                    val intent = result.pendingIntent
+                    if (interactive && intent != null) googlePermission.launch(IntentSenderRequest.Builder(intent.intentSender).build())
+                    else drive.authorizationFailed()
+                } else drive.authorized(result)
+            }.addOnFailureListener { drive.authorizationFailed(needsSetup = it is ApiException && it.statusCode in listOf(10, 12500)) }
+    }
+    LaunchedEffect(Unit) { drive.attach(family); if (cloud.enabled) connectDrive(false) }
+    LaunchedEffect(state.library, state.ready, state.saving, engine.tokenSize, cloud.connected) {
+        if (state.ready && !state.saving) drive.localChanged()
+    }
     var page by rememberSaveable { mutableStateOf("bookshelf") }
     var section by rememberSaveable { mutableStateOf("bookshelf") }
     var shelfTab by rememberSaveable { mutableStateOf("Stories") }
@@ -262,9 +295,13 @@ import androidx.compose.ui.unit.sp
                         StatusContent(engine, lab::cancel)
                     }
                     page == "storage" -> {
-                        Heading("Storage", "Your library stays close")
-                        PaperCard("Saved on this device") { Text("Stories, profiles and settings save automatically in StoryShelf's private app data. A folder choice is not needed.") }
-                        PaperCard("Google Drive · planned") { Text("Account connection and sync are not configured yet. Your local library continues to work offline.") }
+                        DriveScreen(cloud, state, family.hasRestoreUndo(), engine.busy || state.saving,
+                            { connectDrive(true) }, drive,
+                            { backup -> narration.stop(); drive.preview(backup) },
+                            { pending -> family.restoreSnapshot(pending.remote, pending.localFingerprint) {
+                                lab.clearDraft(); lab.refreshTokenSettings(); storyId = null; editStoryId = null
+                                readingGroup = null; readingEntry = null; drive.restored()
+                            } })
                     }
                     page == "reading" -> {
                         Heading("Reading appearance", "Find your comfortable page")
@@ -304,7 +341,7 @@ import androidx.compose.ui.unit.sp
                         Heading("StoryShelf", "Stories to read, listen to and keep together")
                         Text("Create an original adventure, or use Bring your story to paste one you have. Choose its language and save it to the selected profile's bookshelf.")
                         Text("Content checks are limited and do not guarantee that every story is suitable. This is a family prototype.", style = MaterialTheme.typography.bodySmall)
-                        Text("Version 0.11 · Android 16+ · Local model powered by llama.cpp and Qwen. Model files retain their Apache 2.0 licence.", style = MaterialTheme.typography.bodySmall)
+                        Text("Version 0.12 · Android 16+ · Local model powered by llama.cpp and Qwen. Model files retain their Apache 2.0 licence.", style = MaterialTheme.typography.bodySmall)
                     }
                 }
                 Spacer(Modifier.height(12.dp))
@@ -321,6 +358,12 @@ import androidx.compose.ui.unit.sp
             dismissButton = { TextButton(onClick = { profilePicker = false }) { Text("Close") } })
         if (profileEditor) ProfileDialog(state, state.library.profiles.firstOrNull { it.id == editProfile }, family) { profileEditor = false }
     }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }
 
 @Composable internal fun Heading(title: String, subtitle: String) {
@@ -373,7 +416,9 @@ import androidx.compose.ui.unit.sp
                 onClick = { change(language); expanded = false })
         } }
     }
-    if (generating) Text("English is ready for local generation. Hindi and Marathi can be imported; their generation needs a validated model.", style = MaterialTheme.typography.bodySmall)
+    if (generating) Text(if (selected == StoryLanguage.MARATHI)
+        "Marathi generation is experimental on this small model. Try a short idea; unclear or repetitive output is held back."
+        else "English and experimental Marathi work on this phone. Hindi generation is coming later.", style = MaterialTheme.typography.bodySmall)
 }
 private fun animal(index: Int) = listOf("Fox", "Bear", "Owl")[index.coerceIn(0, 2)]
 @Composable private fun ProfileDialog(state: FamilyState, profile: ChildProfile?, family: FamilyViewModel, close: () -> Unit) {

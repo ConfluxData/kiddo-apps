@@ -14,8 +14,8 @@ android {
         applicationId = "com.confluxdata.storyshelf"
         minSdk = 36
         targetSdk = 36
-        versionCode = 11
-        versionName = "0.11"
+        versionCode = 12
+        versionName = "0.12"
         ndk {
             abiFilters += "arm64-v8a"
         }
@@ -30,6 +30,15 @@ android {
         debug {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
+        }
+    }
+    signingConfigs.getByName("debug") {
+        val configured = System.getenv("STORYSHELF_KEYSTORE_PATH")
+        if (!configured.isNullOrBlank()) {
+            storeFile = file(configured)
+            storePassword = System.getenv("STORYSHELF_KEYSTORE_PASSWORD")
+            keyAlias = "storyshelf"
+            keyPassword = System.getenv("STORYSHELF_KEYSTORE_PASSWORD")
         }
     }
 
@@ -64,6 +73,7 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     implementation("androidx.media3:media3-exoplayer:1.9.0")
     implementation("androidx.media3:media3-session:1.9.0")
+    implementation("com.google.android.gms:play-services-auth:22.0.0")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20260814")
 }

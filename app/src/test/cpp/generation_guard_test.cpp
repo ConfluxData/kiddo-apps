@@ -57,5 +57,26 @@ int main() {
         require(guard.accept(story) == GuardDecision::keep_going, "Unique long output must pass the bounded guard");
         require(GenerationGuard::strip_ending(story) == story, "Do not trim normal output");
     }
-    std::cout << "PASS: 7 streaming repetition/completion cases\n";
+    {
+        GenerationGuard guard;
+        const std::string marathi = "एकदा छोटा ससा आणि त्याचे मित्र बागेमध्ये आनंदाने फुले लावत होते. ";
+        require(guard.accept(marathi) == GuardDecision::keep_going, "One Marathi passage passes");
+        require(guard.accept(marathi) == GuardDecision::keep_going, "Two Marathi passages wait");
+        require(guard.accept(marathi) == GuardDecision::repetition, "Third Marathi passage stops");
+    }
+    {
+        GenerationGuard guard;
+        const std::string marathi = "एकदा छोटा ससा आणि त्याचे मित्र बागेमध्ये आनंदाने फुले लावत होते. ";
+        bool stopped = false;
+        for (char c : marathi + marathi + marathi) {
+            if (guard.accept(std::string(1, c)) == GuardDecision::repetition) { stopped = true; break; }
+        }
+        require(stopped, "Fragmented UTF-8 bytes still detect repeated Marathi");
+    }
+    {
+        GenerationGuard guard;
+        require(guard.accept("छोटी गोष्ट\nमित्रांनी एकत्र बाग लावली आणि सगळे आनंदी झाले.\nTHE END\n") == GuardDecision::complete,
+            "Marathi story completes with shared explicit marker");
+    }
+    std::cout << "PASS: 10 streaming repetition/completion cases\n";
 }

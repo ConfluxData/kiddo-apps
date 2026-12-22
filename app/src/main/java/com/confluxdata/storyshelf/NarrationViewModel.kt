@@ -86,8 +86,13 @@ class NarrationViewModel(application: Application) : AndroidViewModel(applicatio
                 }
                 val prefs = getApplication<Application>().getSharedPreferences("listening-progress", Application.MODE_PRIVATE)
                 val last = prefs.getString("$queue/item", null)
-                val startIndex = items.indexOfFirst { it.mediaId == last }.coerceAtLeast(0)
-                val position = if (items[startIndex].mediaId == last) prefs.getLong("$queue/position", 0).coerceAtLeast(0) else 0
+                val stableEntry = prefs.getString("$queue/entry", null)
+                val stablePart = prefs.getInt("$queue/part", 0)
+                val exact = items.indexOfFirst { it.mediaId == last }
+                val restored = items.indexOfFirst { it.mediaId.substringAfterLast('/') == stableEntry &&
+                    it.mediaId.split('/').getOrNull(1)?.toIntOrNull() == stablePart }
+                val startIndex = (if (exact >= 0) exact else restored).coerceAtLeast(0)
+                val position = if (exact >= 0 || restored >= 0) prefs.getLong("$queue/position", 0).coerceAtLeast(0) else 0
                 player.setMediaItems(items, startIndex, position); player.prepare(); player.play()
                 mutable.value = mutable.value.copy(status = "Offline narration ready")
             } catch (e: CancellationException) {

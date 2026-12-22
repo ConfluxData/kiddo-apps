@@ -3,7 +3,7 @@ package com.confluxdata.storyshelf
 enum class StoryLanguage(val tag: String, val label: String) {
     ENGLISH("en", "English"), HINDI("hi", "हिन्दी · Hindi"), MARATHI("mr", "मराठी · Marathi");
     // Import/reading are independent of generation quality and installed speech voices.
-    val localGenerationAvailable get() = this == ENGLISH
+    val localGenerationAvailable get() = this == ENGLISH || this == MARATHI
     companion object {
         fun fromTag(tag: String) = entries.firstOrNull { it.tag == tag }
             ?: throw IllegalArgumentException("Choose English, Hindi or Marathi.")
@@ -38,10 +38,16 @@ object PublicationPolicy {
             return "Choose a gentler story for this profile's age range."
         val devanagari = text.count { it in '\u0900'..'\u097F' }
         val letters = text.count { it.isLetter() }.coerceAtLeast(1)
-        if (language != StoryLanguage.ENGLISH && devanagari < letters / 2)
+        if (language != StoryLanguage.ENGLISH && devanagari < letters * 0.5)
             return "The text doesn't match the selected language's script. Choose the language used in the story."
         if (language == StoryLanguage.ENGLISH && devanagari > letters / 2)
             return "Choose Hindi or Marathi for this text. Import keeps the original language."
+        if (source == StorySource.GENERATED && language == StoryLanguage.MARATHI) {
+            val markers = Regex("आणि|त्याने|तिने|म्हणाला|म्हणाली|झाला|झाली|झाले|त्याला|तिला|करून|सगळे|एकदा|मिळून|होऊन|म्हणून|बागेत")
+                .findAll(text).map { it.value }.distinct().count()
+            if (devanagari < letters * 0.7 || markers < 2)
+                return "The model didn't produce a clear Marathi story. Try a short Marathi idea, or bring your own story."
+        }
         return null
     }
 }

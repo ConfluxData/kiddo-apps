@@ -16,7 +16,10 @@ object StoryPolicy {
     fun promptFor(guidance: StoryGuidance): String {
         guidance.checked()
         val words = when (guidance.length) { "Medium" -> 240; "Long" -> 360; else -> 120 }
-        return prompt.replace("aged 5 to 8", "aged ${guidance.ageFrom} to ${guidance.ageTo}")
+        val localized = if (guidance.language == StoryLanguage.MARATHI) prompt.replace("English stories", "Marathi stories in Devanagari") +
+            "\nकथा आणि शीर्षक फक्त मराठीत लिहा. साधी, नैसर्गिक मराठी वापरा. हिंदी किंवा इंग्रजी कथा लिहू नका. शेवटी स्वतंत्र ओळीवर THE END लिहा."
+            else prompt
+        return localized.replace("aged 5 to 8", "aged ${guidance.ageFrom} to ${guidance.ageTo}")
             .replace("about 120 words", "about $words words") +
             "\nMood: ${guidance.mood}. Use vocabulary suitable for the youngest age in the range. Keep tension mild and avoid frightening themes."
     }

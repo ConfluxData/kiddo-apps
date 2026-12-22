@@ -55,7 +55,30 @@ jobs:
           path: third_party/llama.cpp
           persist-credentials: false
 
+      - name: Load stable signing key when configured
+        env:
+          SIGNING_KEY_BASE64: ${{ secrets.STORYSHELF_KEYSTORE_BASE64 }}
+          SIGNING_PASSWORD: ${{ secrets.STORYSHELF_KEYSTORE_PASSWORD }}
+        run: |
+          python3 - <<'PY'
+          import base64, os
+          from pathlib import Path
+          key = os.environ.get('SIGNING_KEY_BASE64', '')
+          password = os.environ.get('SIGNING_PASSWORD', '')
+          if key or password:
+              assert key and password, 'Both signing secrets must be configured together'
+              path = Path(os.environ['RUNNER_TEMP']) / 'storyshelf-signing.p12'
+              path.write_bytes(base64.b64decode(key, validate=True))
+              path.chmod(0o600)
+              with open(os.environ['GITHUB_ENV'], 'a') as output:
+                  output.write(f'STORYSHELF_KEYSTORE_PATH={path}\n')
+          else:
+              print('Stable signing secrets absent; using ephemeral test signing. Register this build certificate only for temporary OAuth testing.')
+          PY
+
       - name: Build and lint
+        env:
+          STORYSHELF_KEYSTORE_PASSWORD: ${{ secrets.STORYSHELF_KEYSTORE_PASSWORD }}
         run: ./gradlew --no-daemon --console=plain assembleDebug testDebugUnitTest lintDebug
 
       - name: Prepare APK download
@@ -63,6 +86,7 @@ jobs:
           mkdir -p dist
           cp app/build/outputs/apk/debug/app-debug.apk dist/storyshelf-debug.apk
           cp third_party/llama.cpp/LICENSE dist/llama.cpp-LICENSE.txt
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs dist/storyshelf-debug.apk > dist/signing-certificate.txt
           python3 - <<'PY'
           import json, shlex
           from pathlib import Path

@@ -117,10 +117,13 @@ class StoryPlaybackService : MediaSessionService() {
         val item = player.currentMediaItem ?: return
         val queue = item.mediaMetadata.extras?.getString("queue") ?: return
         if (player.playbackState == Player.STATE_ENDED) {
-            getSharedPreferences("listening-progress", MODE_PRIVATE).edit().remove("$queue/item").remove("$queue/position").apply()
+            getSharedPreferences("listening-progress", MODE_PRIVATE).edit().remove("$queue/item").remove("$queue/position")
+                .remove("$queue/entry").remove("$queue/part").apply()
             return
         }
         getSharedPreferences("listening-progress", MODE_PRIVATE).edit().putString("$queue/item", item.mediaId)
+            .putString("$queue/entry", item.mediaId.substringAfterLast('/'))
+            .putInt("$queue/part", item.mediaId.split('/').getOrNull(1)?.toIntOrNull() ?: 0)
             .putLong("$queue/position", player.currentPosition.coerceAtLeast(0)).apply()
     }
     private fun publishTimer() { session.setSessionExtras(Bundle().apply { putLong("sleepDeadline", deadline) }) }

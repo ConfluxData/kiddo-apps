@@ -17,6 +17,7 @@ data class FamilyState(
 )
 class FamilyViewModel(application: Application) : AndroidViewModel(application) {
     private val store = LibraryStore(application)
+    private val snapshots = LocalSnapshotStore(application)
     private val mutable = MutableStateFlow(FamilyState())
     val state = mutable.asStateFlow()
     private val writes = Mutex()
@@ -26,7 +27,7 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
         mutable.value = mutable.value.copy(loading = true, error = null)
         viewModelScope.launch {
             try {
-                val library = withContext(Dispatchers.IO) { store.read() }
+                val library = withContext(Dispatchers.IO) { snapshots.recover(store); store.read() }
                 mutable.value = mutable.value.copy(library = library, ready = true,
                     selectedProfile = library.profiles.firstOrNull()?.id)
             } catch (_: Exception) {
@@ -95,4 +96,37 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
     fun removeEntry(group: String, entry: String) = update { it.removeEntry(group, entry) }
     fun moveEntry(group: String, entry: String, direction: Int) = update { it.moveEntry(group, entry, direction) }
     fun readingGroup(group: String, entry: String) = update { it.readingGroup(group, entry) }
+    fun snapshot(): DriveSnapshot = snapshots.capture(mutable.value.library)
+    fun hasRestoreUndo() = snapshots.hasUndo()
+    fun previousSnapshot() = snapshots.undo()
+    fun restoreSnapshot(remote: DriveSnapshot, expected: String, done: () -> Unit) {
+        if (!mutable.value.ready || mutable.value.saving) return
+        viewModelScope.launch {
+            writes.withLock {
+                val current = mutable.value
+                mutable.value = current.copy(saving = true, error = null)
+                var audioChange = false
+                try {
+                    val before = withContext(Dispatchers.IO) { snapshot() }
+                    require(DriveSnapshotCodec.fingerprint(before) == expected) { "Your local library changed. Reload the backup preview and try again." }
+                    val next = DriveSnapshotCodec.forRestore(remote, before.library)
+                    audioChange = AudioGate.begin(current.library, next.library)
+                    // Even an empty restore must stop any in-flight narration before applying progress.
+                    if (!audioChange) AudioGate.invalidate()
+                    AudioGate.awaitPreparation?.invoke()
+                    withContext(Dispatchers.IO) {
+                        snapshots.prepare(before, next)
+                        snapshots.recover(store)
+                        runCatching { NarrationCache(getApplication()).prune(next.library) }
+                    }
+                    mutable.value = mutable.value.copy(library = next.library, selectedProfile = next.library.profiles.firstOrNull()?.id)
+                    done()
+                } catch (e: Exception) {
+                    mutable.value = mutable.value.copy(ready = !snapshots.hasPending(),
+                        error = if (snapshots.hasPending()) "Restore was interrupted. Both copies are retained; tap Retry to finish restoring."
+                        else e.message ?: "Backup could not be restored. Local stories are unchanged.")
+                } finally { if (audioChange) AudioGate.finish(); mutable.value = mutable.value.copy(saving = false) }
+            }
+        }
+    }
 }

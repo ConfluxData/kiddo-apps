@@ -6,7 +6,7 @@
 
 enum class GuardDecision { keep_going, complete, repetition };
 
-// Bounded, incremental English-output guard: no draft text leaves the native process.
+// Bounded UTF-8 word-byte guard: accepts fragmented non-ASCII words without decoding or logging text.
 class GenerationGuard {
 public:
     GuardDecision accept(const std::string &piece) {
@@ -20,7 +20,7 @@ public:
             } else {
                 line_overflow_ = true;
             }
-            if (c < 128 && std::isalnum(c)) {
+            if (c >= 128 || std::isalnum(c)) {
                 if (word_.size() < 64) word_ += static_cast<char>(std::tolower(c));
             } else if (flush_word()) {
                 return GuardDecision::repetition;
