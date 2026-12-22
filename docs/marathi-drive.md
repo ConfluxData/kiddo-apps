@@ -34,3 +34,12 @@ Existing v0.11 used an ephemeral signing key; its private key is unavailable. A 
 ## Verification
 
 Build/run/commit/artifact and test evidence will be appended after CI. Required phone checks: Marathi story completion/quality/refusal/repeat handling, account consent/deny/cancel/revoke, initial empty vs existing cloud library, offline changes/retry, account switching, save/preview/reload/undo/restart/interrupted restore, stale local changes, quota failure, matching Marathi voice and stable-signature upgrades. These are NOT RUN.
+
+### CI evidence
+
+- Initial [51133768309](https://github.com/ConfluxData/kiddo-apps/actions/runs/51133768309) PASS, source `10eaa10416a59cb1ce3059720e5757f008d9ff55`, job 4m10s.
+- Final [51134985277](https://github.com/ConfluxData/kiddo-apps/actions/runs/51134985277) **PASS**, source `a807e11306694b268342e97607d71f8c259c0cf0`, job 5m20s. [APK storyshelf-debug-21](https://github.com/ConfluxData/kiddo-apps/actions/runs/51134985277/artifacts/17579353065), 3-day retention.
+- APK 42,875,334 bytes; SHA256 `c650cc122ef8c34e352a84959b9708e4a0aa060db9d2dc37b82f7c580d8cca3f`. Downloaded checksum/ZIP/arm64/16 KB native alignment/effective O3 verified; no model/audio/private signing key bundled.
+- [81 JVM tests](https://github.com/ConfluxData/kiddo-apps/actions/runs/51134985277/artifacts/17581001025), 0 failed/ignored (14 added: nine snapshot-policy and five Marathi-contract cases). Ten native repetition/completion cases PASS. [Lint](https://github.com/ConfluxData/kiddo-apps/actions/runs/51134985277/artifacts/17580896285): 0 errors, 29 warnings.
+- Signing mode: CI confirmed stable secrets absent; APK uses an ephemeral Android Debug certificate. Public SHA-1 `B9:C3:B9:02:C4:DB:71:B9:79:16:D3:4E:64:B5:F6:9B:DC:78:96:DA`. This fingerprint is valid only for this test build, not a durable signing identity. Private key not retained or exposed.
+- Local APK: `output/apk/storyshelf-v0.12/storyshelf-debug.apk`; public certificate in `signing-certificate.txt` beside it. No local Android tooling/builds/tests, real model inference, Google account consent, Drive upload or phone interaction occurred during development. Cloud live checks and Marathi quality remain NOT RUN.

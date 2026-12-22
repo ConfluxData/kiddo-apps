@@ -1,6 +1,6 @@
 # StoryShelf product requirements
 
-Latest direction: **2026-12-22 — profiles, age ranges and free/premium generation**. This supersedes conflicting parent-PIN/manual-approval/offline-only requirements in the starter and earlier discussions. User authorized implementing approved wireframes in the APK. **v0.11 implements the native UI and local data migration** described in [ui-redesign.md](ui-redesign.md); premium/Drive remain unconfigured, local generation remains English-only, and phone checks are NOT RUN.
+Latest direction: **2026-12-22 — profiles, age ranges and free/premium generation**. This supersedes conflicting parent-PIN/manual-approval/offline-only requirements in the starter and earlier discussions. v0.11 implements the [native UI/migration](ui-redesign.md). User then requested Marathi generation and Drive save/reload; **v0.12 adds an experimental local Marathi path and consented Drive snapshots/previewed restore/undo**, with [one-time Google Cloud/OAuth/signing setup](google-drive-setup.md) still required. Premium remains unconfigured; phone/real-account quality/operation checks are NOT RUN.
 
 ## Core experience
 
@@ -16,7 +16,7 @@ Latest direction: **2026-12-22 — profiles, age ranges and free/premium generat
 - Generation asks **Create story in** before starting, independently of the language used to describe the idea. Target language choices are English, Hindi and Marathi; actual availability depends on validated model/provider support. Do not silently generate in a different language or move a local request to Premium.
 - Import asks for the **story's existing language** before saving. A future language detector may suggest an editable value; uncertain, short, mixed-language or ambiguous results require an explicit choice. Language selection labels the existing text; it does not translate it. The current wireframe uses the explicit-choice path and contains no real language detector.
 - Store the selected/confirmed language with each story and retain it through save, reader and narration. Narration uses a matching available offline voice, with a clear missing-voice state; never substitute another language silently.
-- v0.11 imports/reads explicit English/Hindi/Marathi text and selects matching installed offline voices; phone quality/availability checks remain NOT RUN. Local generation is English-only; automatic detection and non-English generation remain unavailable pending validation.
+- Explicit English/Hindi/Marathi import/reading and matching installed offline voices remain available; actual phone voice quality/availability is NOT RUN. v0.12 enables experimental Marathi local generation with Marathi instructions, Unicode repetition and language-cue checks. Automatic detection and Hindi generation remain unavailable. Marathi linguistic quality/safety on the existing small model is not established by unit tests.
 
 ## Generation tiers
 
@@ -50,7 +50,7 @@ Checked 2026-12-22:
 
 ## Retained stories, reader, narration and collections
 
-- Retain paste-title/body import, stable IDs/source, text bounds and literal handling. Do not execute/fetch pasted URLs/markup or treat JSON IDs/approval claims as metadata. Import itself needs no generator/cloud call. Initial support remains English; additional languages are separate work.
+- Retain title/body import, stable IDs/source, text bounds and literal handling. Do not execute/fetch pasted URLs/markup or trust JSON IDs/eligibility claims. Import itself needs no generator/cloud call; explicit English/Hindi/Marathi language labels are supported. A consented Drive library may subsequently back up saved imported text as ordinary storage.
 - Each profile keeps its own bookshelf and named collections/ordered playlists, with shared story references and stable entry IDs/resume. Do not duplicate text/audio for each placement.
 - Retain the Kindle-like reader direction: page turns, font controls, themes, chapters and resume. [Family UI](family-ui.md) records the historical delivered subset.
 - Retain Narrate with installed offline voices, cached audio, background controls, seek/speed, timer and resume. Missing voice/data must not silently become cloud speech or another language. Premium cloud narration was not requested.
@@ -58,7 +58,7 @@ Checked 2026-12-22:
 
 ## Storage and settings
 
-- Google Drive remains optional after permission; otherwise library/settings save automatically to app-private data without a location chooser. Keep an offline working copy and preserve data on failures, conflicts and revocation. [Drive setup](google-drive-setup.md) is still preparation only.
+- Google Drive remains optional after permission; otherwise library/settings save automatically to app-private data without a location chooser. v0.12 implements hidden app-data immutable snapshots, debounced foreground/manual saves, bounded backup preview/reload and durable local undo/journal. Existing/changed remote data requires an explicit choice; no automatic merge or deletion. [External OAuth/signing setup](google-drive-setup.md) is required before a real account connects. Preserve local data on failures/revocation; no background process-closed save guarantee.
 - Stories, profiles/age ranges, ordinary preferences, groups and reading/listening progress follow that policy. Provider credentials/tokens, device grants/private paths, model binaries and regenerable audio remain local/outside ordinary shared settings. A client-edited or Drive-synced premium balance is not an authoritative wallet.
 - Retain verified explicit model download/import in Settings, reusable selected on-device model archive and private working copy. No automatic launch/generation downloads. No parent-PIN prerequisite in planned UI; OS file grants still apply.
 - Existing local caps: Small 4,096 / Medium **20,480 default** / Large 40,960 maximum output tokens. These are not quality tiers, paid credits or equally sized contexts. Premium request/output limits need separate design.

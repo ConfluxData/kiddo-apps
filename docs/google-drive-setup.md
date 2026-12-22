@@ -24,6 +24,8 @@ Download `signing-certificate.txt` from the **new successful CI APK artifact**. 
 
 The v0.11 private signing key is unavailable. Stable signing starts a new key lineage; it cannot make an incompatible old APK accept an upgrade. Do not uninstall an app containing wanted local stories to bypass a signature conflict.
 
+For a **temporary test of the exact v0.12 APK** built in [51134985277](https://github.com/ConfluxData/kiddo-apps/actions/runs/51134985277), its public SHA-1 is `B9:C3:B9:02:C4:DB:71:B9:79:16:D3:4E:64:B5:F6:9B:DC:78:96:DA`. You can register that fingerprint for this APK, but future ephemeral builds need a new registration. The artifact includes public signing-certificate.txt; stable signing remains the durable approach.
+
 ## 2. Configure Google Cloud
 
 Use your developer/parent Google account in [Google Cloud Console](https://console.cloud.google.com/):
