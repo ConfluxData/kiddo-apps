@@ -55,7 +55,7 @@ import androidx.compose.ui.unit.sp
                 } else drive.authorized(result)
             }.addOnFailureListener { drive.authorizationFailed(needsSetup = it is ApiException && it.statusCode in listOf(10, 12500)) }
     }
-    LaunchedEffect(Unit) { drive.attach(family); if (cloud.enabled) connectDrive(false) }
+    LaunchedEffect(Unit) { drive.attach(family); if (cloud.enabled && !cloud.connected && !cloud.busy) connectDrive(false) }
     LaunchedEffect(state.library, state.ready, state.saving, engine.tokenSize, cloud.connected) {
         if (state.ready && !state.saving) drive.localChanged()
     }
@@ -298,6 +298,7 @@ import androidx.compose.ui.unit.sp
                         DriveScreen(cloud, state, family.hasRestoreUndo(), engine.busy || state.saving,
                             { connectDrive(true) }, drive,
                             { backup -> narration.stop(); drive.preview(backup) },
+                            { narration.stop(); drive.previewUndo() },
                             { pending -> family.restoreSnapshot(pending.remote, pending.localFingerprint) {
                                 lab.clearDraft(); lab.refreshTokenSettings(); storyId = null; editStoryId = null
                                 readingGroup = null; readingEntry = null; drive.restored()

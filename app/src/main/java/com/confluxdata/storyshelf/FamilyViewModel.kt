@@ -108,8 +108,8 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
                 var audioChange = false
                 try {
                     val before = withContext(Dispatchers.IO) { snapshot() }
-                    require(DriveSnapshotCodec.fingerprint(before) == expected) { "Your local library changed. Reload the backup preview and try again." }
-                    val next = DriveSnapshotCodec.forRestore(remote, before.library)
+                    require(withContext(Dispatchers.IO) { DriveSnapshotCodec.fingerprint(before) == expected }) { "Your local library changed. Reload the backup preview and try again." }
+                    val next = withContext(Dispatchers.IO) { DriveSnapshotCodec.forRestore(remote, before.library) }
                     audioChange = AudioGate.begin(current.library, next.library)
                     // Even an empty restore must stop any in-flight narration before applying progress.
                     if (!audioChange) AudioGate.invalidate()

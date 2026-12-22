@@ -10,7 +10,7 @@ import androidx.compose.ui.unit.dp
 
 @Composable internal fun DriveScreen(state: DriveState, family: FamilyState, hasUndo: Boolean,
     blocked: Boolean, connect: () -> Unit, drive: DriveViewModel, preview: (DriveBackup) -> Unit,
-    restore: (RestorePreview) -> Unit) {
+    undo: () -> Unit, restore: (RestorePreview) -> Unit) {
     Heading("Storage & Google Drive", "Your library, with an offline copy")
     PaperCard("On this device") { Text("Stories, profiles and ordinary settings always save here first. No folder selection is needed.") }
     PaperCard("Google Drive") {
@@ -40,7 +40,7 @@ import androidx.compose.ui.unit.dp
         } }
         Text("Up to 20 recent snapshots shown. Older backups are preserved; snapshots use your Drive storage quota.", style = MaterialTheme.typography.bodySmall)
     }
-    if (hasUndo) OutlinedButton(onClick = drive::previewUndo, enabled = !blocked && !state.busy) { Text("Undo last reload · preview previous local copy") }
+    if (hasUndo) OutlinedButton(onClick = undo, enabled = !blocked && !state.busy) { Text("Undo last reload · preview previous local copy") }
     state.preview?.let { pending ->
         AlertDialog(onDismissRequest = { if (!family.saving) drive.dismissPreview() }, title = { Text("Reload this backup?") },
             text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {

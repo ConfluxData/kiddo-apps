@@ -80,10 +80,11 @@ class DriveViewModel(application: Application) : AndroidViewModel(application) {
     fun save(automatic: Boolean = false) {
         if (automatic && (mutable.value.choiceRequired || mutable.value.preview != null)) return
         runOperation { session ->
+            if (automatic) lastAuto = android.os.SystemClock.elapsedRealtime()
             val owner = family ?: error("The local library is not ready.")
             check(owner.state.value.ready && !owner.state.value.saving) { "Wait for the local save to finish, then retry Drive." }
             val snapshot = withContext(Dispatchers.IO) { owner.snapshot() }
-            val fingerprint = DriveSnapshotCodec.fingerprint(snapshot)
+            val fingerprint = withContext(Dispatchers.IO) { DriveSnapshotCodec.fingerprint(snapshot) }
             if (automatic && fingerprint == savedFingerprint) { mutable.value = mutable.value.copy(dirty = false); return@runOperation }
             val latest = withContext(Dispatchers.IO) { api.list(session) }
             if (automatic && latest.firstOrNull()?.id != lastRemote) {
@@ -115,7 +116,7 @@ class DriveViewModel(application: Application) : AndroidViewModel(application) {
         val before = withContext(Dispatchers.IO) { DriveSnapshotCodec.fingerprint(owner.snapshot()) }
         val snapshot = withContext(Dispatchers.IO) { api.load(session, backup) }
         // Check restore eligibility/limits before presenting the replacement confirmation.
-        DriveSnapshotCodec.forRestore(snapshot, owner.state.value.library)
+        withContext(Dispatchers.IO) { DriveSnapshotCodec.forRestore(snapshot, owner.state.value.library) }
         mutable.value = mutable.value.copy(preview = RestorePreview(snapshot, before, backup.modified),
             status = "Backup downloaded. Nothing on this device has been replaced.")
     }

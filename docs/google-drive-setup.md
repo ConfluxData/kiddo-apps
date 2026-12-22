@@ -1,23 +1,65 @@
-# Google Drive setup — preparation only
+# Google Drive setup — v0.12
 
-User decision, 2026-12-22: prepare instructions while building offline features. No Google Cloud project or Android OAuth client has been supplied. This APK does not request Drive access or upload stories. Local app-private storage remains automatic, without a folder chooser.
+The APK implements consented Drive app-data snapshots, automatic foreground saves, manual Save to Drive, backup preview/reload and local Undo last reload. It still needs a Google Cloud project/Android OAuth registration before an actual account can connect. No project was supplied earlier; no Google account access is claimed by CI. [Behavior and limits](marathi-drive.md).
 
-## Before connecting a phone
+## 1. Establish stable CI signing
 
-1. Establish stable APK signing in GitHub CI. Current debug signing is generated afresh on each runner; it is unsuitable for a durable Android OAuth registration and may require uninstalling between builds. Keep the signing keystore/passwords in restricted CI secrets, never the public repository. Configure/build/inspect the signing certificate on CI only; do not install Android tooling or run Gradle on the laptop. Signing setup is still pending.
-2. In [Google Cloud Console](https://console.cloud.google.com/), select or create the project owned by the parent/developer. Record its project ID. Enable the Google Drive API using the [Workspace API setup guide](https://developers.google.com/workspace/guides/enable-apis).
-3. Configure the app branding, support contact, audience, consent screen and development test users in Google Auth Platform. Use the parent's own account for testing. Complete production consent/privacy requirements before distributing publicly.
-4. Create an **Android OAuth client** for the actual installed package `com.confluxdata.storyshelf.debug` and the stable signing certificate's SHA-1 fingerprint from CI. A future release package `com.confluxdata.storyshelf` needs its own matching registration. Follow [Google's Android credential instructions](https://developers.google.com/workspace/guides/create-credentials#android). Do not copy a service-account key or client secret into the app.
-5. The integration should use Google's [Android authorization flow](https://developer.android.com/identity/authorization), requested only after the parent unlocks Settings and taps Connect Google Drive. It must tolerate denial/revocation/offline operation. Android OAuth client IDs identify an app; they are not a password. Tokens and device credentials stay private and must never enter the ordinary library document or logs.
+Current GitHub credentials return HTTP 403 for repository secrets. Grant your own GitHub CLI credential **Secrets: read/write** for this repository, or configure the secrets through repository Settings → Secrets and variables → Actions. Do not paste any private key/password/token into chat.
 
-## Planned storage contract
+If you already have a signing key, preserve it rather than creating a replacement. Configure these two repository secrets together:
 
-- Request only `https://www.googleapis.com/auth/drive.appdata` for automatically managed app data, rather than access to the parent's entire Drive. Google's [app-data guide](https://developers.google.com/workspace/drive/api/guides/appdata) describes a hidden folder available only to this app; it is not visible as a normal Drive folder. Explain that during consent. No location chooser.
-- Persist the family library, ordinary model/token/reader preferences, groups and reading/listening progress. Keep a working copy on the phone and queue offline changes. PIN verifiers, Google tokens, signing/device keys, device-specific folder grants/private paths, model weights and regenerable audio files stay local.
-- First connection must preserve both local and remote libraries. Use versioned snapshots and an explicit restore/merge choice when they differ; never silently replace either copy or exceed three profiles. Editing/translation/restore approval rules must remain enforced.
-- Revocation/disconnection preserves the local copy and shows local/pending status. Reconnect checks remote changes before saving. Failed uploads must not erase a local story or claim it was synced. Cross-device deletion/conflict rules require implementation and tests before enabling sync.
-- Android uninstall removes local app-private data. Google says users can separately remove this integration's hidden app-data folder from Drive; Drive data is not an unlimited retention guarantee.
+- `STORYSHELF_KEYSTORE_BASE64`: Base64 of the private PKCS12 keystore, alias `storyshelf`.
+- `STORYSHELF_KEYSTORE_PASSWORD`: matching store/key password.
 
-## Acceptance before enabling Drive
+For a first key, the reviewable helper `tools/configure-ci-signing.py` uses standard Java keytool and GitHub CLI, not Android SDK/Studio/Gradle. It refuses existing signing secrets/backup files and Git-tracked backup directories. Run it only after the credential has repository-secrets access, with a private backup directory outside Git:
 
-Real parent consent and denial; offline launch/edit and later save; new-phone restore; conflict resolution; revoked permissions; quota/storage failure; disconnect/reconnect; three-profile restore cap; credentials/PIN/audio/model excluded from uploads; no cloud inference. These checks are **NOT RUN**. Creating the project alone does not implement or validate synchronization.
+```sh
+python3 tools/configure-ci-signing.py --backup-dir "$HOME/.local/share/storyshelf-signing"
+gh workflow run android.yml --repo ConfluxData/kiddo-apps
+```
+
+Keep the key/password backup private and outside Git. The helper is not executed in this session because secrets access is denied. It does not print secret values. All Android compilation/signing and public certificate inspection occur on CI.
+
+Download `signing-certificate.txt` from the **new successful CI APK artifact**. Copy the **Signer #1 certificate SHA-1 digest**. A fingerprint is public identity metadata, not a password. If secrets are absent the build uses an ephemeral test key; every rebuild then changes the OAuth registration fingerprint. Do not use that for a durable setup.
+
+The v0.11 private signing key is unavailable. Stable signing starts a new key lineage; it cannot make an incompatible old APK accept an upgrade. Do not uninstall an app containing wanted local stories to bypass a signature conflict.
+
+## 2. Configure Google Cloud
+
+Use your developer/parent Google account in [Google Cloud Console](https://console.cloud.google.com/):
+
+1. Create/select your project and enable **Google Drive API**. [Enable API instructions](https://developers.google.com/workspace/guides/enable-apis). Do not enable Gemini or create a service account/API key for this feature.
+2. In **Google Auth Platform → Branding**, enter StoryShelf branding, your support/developer contact and any required homepage/privacy information.
+3. Set the development audience to **External / Testing**, and add the Google account you will use on the phone as a test user. A restricted Workspace project may require its administrator.
+4. In Data Access, allow only `https://www.googleapis.com/auth/drive.appdata`. This is hidden storage for this app, not access to all Drive files.
+5. In **Clients → Create client → Android**, register:
+   - Package: `com.confluxdata.storyshelf.debug`.
+   - SHA-1: the stable CI certificate fingerprint from step 1.
+   - Client name: StoryShelf Android test.
+6. Save the project/client configuration. No client secret, service-account key or Google API key belongs in this APK or repository. This native-only access-token flow does not request a server authorization code and does not need a backend/web client ID.
+7. Future release package `com.confluxdata.storyshelf` or a different signing certificate needs its own matching Android client registration.
+
+Primary references: [Android authorization setup](https://developer.android.com/identity/authorization), [Android OAuth credentials](https://developers.google.com/workspace/guides/create-credentials#android), [Drive app-data scope](https://developers.google.com/workspace/drive/api/guides/appdata).
+
+## 3. Connect on the phone
+
+1. Install the APK matching the registered package/certificate; Google Play services and the Drive/API account must be available.
+2. Open **Settings → Storage & Google Drive → Connect Google Drive**. Pick the account and grant the requested app-data access.
+3. If Drive already has snapshots, choose **Reload from Drive** or explicitly save this device as a new version. No cloud/local data is silently overwritten.
+4. For reload, choose a snapshot, review counts and confirm replacement. **Undo last reload** retains the previous local copy. On a fresh installation, Settings is accessible before creating a profile so cloud profiles can be restored.
+5. New story/settings changes are saved locally immediately and snapshotted while the app is open, at most one automatic attempt per minute. **Save to Drive now** is explicit. Offline/denied/revoked/failed requests retain local data and show pending/error state.
+6. **Disconnect · keep local library** stops this device's saves and forgets its in-memory token. For full permission revocation, use your Google account's third-party access controls. Existing snapshots are not deleted by this button.
+
+## Troubleshooting
+
+- **Developer error / setup needed:** check exact package and SHA-1, stable signing, enabled Drive API, project/client association, consent audience/test user and Google Play services.
+- **Permission/HTTP 403:** verify grant, Drive API enablement, Google account/Workspace policy and available Drive quota.
+- **Expired/revoked:** reconnect. Tokens are not stored in the library; Google authorization may need a new consent step.
+- **Offline:** read/generate/save locally; retry Drive when online with the app open.
+- **No backups:** check the selected Google account, registered app/project and current grant. Snapshots live in hidden app data and are intentionally absent from normal Drive folder browsing.
+- **Another device changed Drive:** select/review a version or explicitly save this device as a separate new snapshot. No merge/deletion propagation is implemented.
+- **Restore interrupted:** use Retry opening library to finish the durable pending restore; the previous local snapshot remains available for undo.
+
+## Validation status
+
+Actual Google account consent/denial/cancellation/revocation, quota/network failures, cross-device restore/conflicts, restart/interrupted restore and stable-key upgrade checks are **NOT RUN** until performed on the phone. CI validates compilation and deterministic snapshot/migration/guard policies, not a live account connection. Snapshot retention is not unlimited: versions consume your Drive quota, and Google account/app-data removal can delete them.
