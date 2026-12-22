@@ -55,6 +55,13 @@ Checked 2026-12-22:
 - Retain verified explicit model download/import in Settings, reusable selected on-device model archive and private working copy. No automatic launch/generation downloads. No parent-PIN prerequisite in planned UI; OS file grants still apply.
 - Existing local caps: Small 4,096 / Medium **20,480 default** / Large 40,960 maximum output tokens. These are not quality tiers, paid credits or equally sized contexts. Premium request/output limits need separate design.
 
+## Agreed navigation (2026-12-22)
+
+- Bottom navigation: **Bookshelf · Create · Settings**.
+- Bookshelf contains **Stories / Playlists**; playlists are ordered references to stories, not a separate global destination. Collections remain inside the bookshelf.
+- The active profile dropdown stays at the top; all story/playlist views use that selected profile and its age range.
+- Create contains generation and paste import; Settings groups the less frequent configuration. Screen-level layouts, age bands and save/tier details remain to design one flow at a time. Approval of this structure does not mean the v0.10 runtime has changed.
+
 ## Next work and retained constraints
 
 **UI is the next discussion**, one flow at a time: profile/age setup, creation/import/save, bookshelf/navigation and tier presentation before implementing the redesign. Provider eligibility, wallet ownership and secure backend choices remain separate decisions; do not fabricate prices/credit packages.
