@@ -94,6 +94,12 @@ import androidx.compose.ui.unit.sp
                     }
                 }
                 if (state.saving) LinearProgressIndicator(Modifier.fillMaxWidth())
+                if (engine.busy && page !in listOf("create", "models")) {
+                    TextButton(onClick = { page = if (engine.generationProgress != null) "create" else "models" }) {
+                        Text(engine.generationProgress?.let { "${it.stage.label} · ${engine.generationSeconds}s · ${it.tokens} tokens" }
+                            ?: engine.status, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
+                }
             } },
             bottomBar = { Column {
                 if (page != "player" && (audio.hasAudio || audio.preparing || audio.error != null)) {
@@ -111,6 +117,8 @@ import androidx.compose.ui.unit.sp
                 if (page != "player") NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
                     listOf(Triple("bookshelf", "Bookshelf", "▤"), Triple("create", "Create", "+"), Triple("settings", "Settings", "⚙")).forEach { (route, label, icon) ->
                         NavigationBarItem(selected = section == route, onClick = { family.clearError(); section = route; page = route },
+                            colors = NavigationBarItemDefaults.colors(selectedIconColor = MaterialTheme.colorScheme.primary,
+                                selectedTextColor = MaterialTheme.colorScheme.primary, indicatorColor = MaterialTheme.colorScheme.primaryContainer),
                             icon = { Text(icon, fontSize = 24.sp) }, label = { Text(label) })
                     }
                 }
@@ -260,8 +268,10 @@ import androidx.compose.ui.unit.sp
                     }
                     page == "reading" -> {
                         Heading("Reading appearance", "Find your comfortable page")
-                        Text("Text size · ${state.library.fontSize}")
-                        Slider(value = state.library.fontSize.toFloat(), onValueChange = { family.appearance(it.toInt(), state.library.appearance) }, valueRange = 16f..32f, steps = 7)
+                        var previewSize by remember(state.library.fontSize) { mutableFloatStateOf(state.library.fontSize.toFloat()) }
+                        Text("Text size · ${previewSize.toInt()}")
+                        Slider(value = previewSize, onValueChange = { previewSize = it },
+                            onValueChangeFinished = { family.appearance(previewSize.toInt(), state.library.appearance) }, valueRange = 16f..32f, steps = 7)
                         ChoiceField("Font", state.library.readerFont, listOf("Book serif", "Simple sans serif")) { family.readerStyle(it, state.library.readerSpacing) }
                         ChoiceField("Spacing", state.library.readerSpacing, listOf("Compact", "Comfortable", "Roomy")) { family.readerStyle(state.library.readerFont, it) }
                         ChoiceField("Page appearance", state.library.appearance, listOf("Light", "Sepia", "Dark")) { family.appearance(state.library.fontSize, it) }

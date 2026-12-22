@@ -39,8 +39,8 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
         if (!mutable.value.saving && mutable.value.library.profiles.any { it.id == id })
             mutable.value = mutable.value.copy(selectedProfile = id, error = null)
     }
-    private fun update(done: () -> Unit = {}, transform: (FamilyLibrary) -> FamilyLibrary) {
-        if (!mutable.value.ready || mutable.value.loading) return
+    private fun update(done: () -> Unit = {}, allowQueued: Boolean = false, transform: (FamilyLibrary) -> FamilyLibrary) {
+        if (!mutable.value.ready || mutable.value.loading || (!allowQueued && mutable.value.saving)) return
         viewModelScope.launch {
             writes.withLock {
                 val current = mutable.value
@@ -71,7 +71,7 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
     fun saveGenerated(draft: StoryDraft, done: (String) -> Unit) = update(done = {
         mutable.value = mutable.value.copy(selectedProfile = draft.guidance?.profileId ?: mutable.value.selectedProfile)
         done(draft.id)
-    }) { library ->
+    }, allowQueued = true) { library ->
         if (library.stories.any { it.id == draft.id }) library else {
             val guidance = requireNotNull(draft.guidance) { "Choose a profile and generate again." }.checked()
             val child = library.profiles.firstOrNull { it.id == guidance.profileId } ?: error("The profile no longer exists.")
@@ -86,7 +86,7 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
         update(done = { done(id) }) { it.publish(profile, title, text, language, StorySource.PASTED, id = id) }
     }
     fun delete(id: String, done: () -> Unit = {}) = update(done) { it.delete(id) }
-    fun progress(id: String, offset: Int) = update { it.progress(id, offset) }
+    fun progress(id: String, offset: Int) = update(allowQueued = true) { it.progress(id, offset) }
     fun appearance(size: Int, theme: String) = update { it.copy(fontSize = size.coerceIn(16, 32), appearance = theme).checked() }
     fun readerStyle(font: String, spacing: String) = update { it.copy(readerFont = font, readerSpacing = spacing).checked() }
     fun createGroup(profile: String, title: String, kind: GroupKind) = update { it.createGroup(profile, title, kind) }
