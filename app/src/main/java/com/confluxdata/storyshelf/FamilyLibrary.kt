@@ -2,13 +2,17 @@ package com.confluxdata.storyshelf
 
 import java.util.UUID
 
-data class ChildProfile(val id: String = UUID.randomUUID().toString(), val name: String, val avatar: Int = 0)
+data class ChildProfile(val id: String = UUID.randomUUID().toString(), val name: String, val avatar: Int = 0,
+    val ageFrom: Int? = null, val ageTo: Int? = null) {
+    val ageLabel get() = if (ageFrom == null) "Add age range" else "Ages $ageFrom–$ageTo"
+}
 enum class StorySource { GENERATED, PASTED }
 data class SavedStory(
     val id: String = UUID.randomUUID().toString(), val profileId: String,
     val title: String, val text: String, val approved: Boolean = false,
     val complete: Boolean = true, val position: Int = 0, val revision: Int = 1,
     val source: StorySource = StorySource.GENERATED,
+    val language: StoryLanguage = StoryLanguage.ENGLISH,
 )
 enum class GroupKind { COLLECTION, PLAYLIST }
 data class StoryEntry(val id: String = UUID.randomUUID().toString(), val storyId: String)
@@ -20,13 +24,17 @@ data class FamilyLibrary(
     val profiles: List<ChildProfile> = emptyList(), val stories: List<SavedStory> = emptyList(),
     val fontSize: Int = 22, val appearance: String = "Sepia",
     val groups: List<StoryGroup> = emptyList(),
+    val readerFont: String = "Book serif", val readerSpacing: String = "Comfortable",
 ) {
     fun checked(): FamilyLibrary {
         require(profiles.size <= 3) { "A family can have up to three profiles." }
         require(profiles.map { it.id }.distinct().size == profiles.size)
         require(stories.map { it.id }.distinct().size == stories.size)
         require(profiles.all { it.name.isNotBlank() && it.name.length <= 24 && it.avatar in 0..2 })
+        require(profiles.all { (it.ageFrom == null && it.ageTo == null) ||
+            (it.ageFrom != null && it.ageTo != null && it.ageFrom in 1..17 && it.ageTo in it.ageFrom..17) })
         require(fontSize in 16..32 && appearance in listOf("Light", "Sepia", "Dark"))
+        require(readerFont in listOf("Book serif", "Simple sans serif") && readerSpacing in listOf("Compact", "Comfortable", "Roomy"))
         require(stories.all { s -> profiles.any { it.id == s.profileId } && s.title.length in 1..100 &&
             s.text.length in 1..1_000_000 && s.position in 0..s.text.length && s.revision > 0 && (!s.approved || s.complete) })
         require(groups.size <= 100 && groups.map { it.id }.distinct().size == groups.size)
@@ -42,6 +50,38 @@ data class FamilyLibrary(
     fun addProfile(name: String, avatar: Int): FamilyLibrary {
         require(profiles.size < 3) { "You already have three profiles." }
         return copy(profiles = profiles + ChildProfile(name = name.trim(), avatar = avatar)).checked()
+    }
+    fun saveProfile(id: String?, name: String, avatar: Int, from: Int, to: Int): FamilyLibrary {
+        require(from in 1..17 && to in from..17) { "Use an age range from 1 to 17, with the end age at least the start age." }
+        if (id == null) {
+            require(profiles.size < 3) { "You already have three profiles." }
+            return copy(profiles = profiles + ChildProfile(name = name.trim(), avatar = avatar, ageFrom = from, ageTo = to)).checked()
+        }
+        val old = profiles.first { it.id == id }
+        val next = old.copy(name = name.trim(), avatar = avatar, ageFrom = from, ageTo = to)
+        val ageChanged = old.ageFrom != from || old.ageTo != to
+        return copy(profiles = profiles.map { if (it.id == id) next else it }, stories = stories.map { s ->
+            if (s.profileId != id || !ageChanged) s else s.copy(revision = s.revision + 1,
+                approved = s.approved && PublicationPolicy.issue(s.title, s.text, s.source, s.complete, next, s.language) == null)
+        }).checked()
+    }
+    fun deleteProfile(id: String) = copy(profiles = profiles.filterNot { it.id == id },
+        stories = stories.filterNot { it.profileId == id }, groups = groups.filterNot { it.profileId == id }).checked()
+    /** Since schema 4, approved is a legacy field name for exact-revision content eligibility. */
+    fun publish(profile: String, title: String, rawText: String, language: StoryLanguage,
+        source: StorySource, complete: Boolean = true, id: String? = null): FamilyLibrary {
+        val child = profiles.firstOrNull { it.id == profile } ?: error("Choose a profile first.")
+        val text = rawText.replace("\r\n", "\n").replace('\r', '\n')
+        if (source == StorySource.PASTED) require(rawText.length <= StoryPolicy.MAX_PASTED_STORY) { "Keep imported stories to 100,000 characters." }
+        val issue = PublicationPolicy.issue(title.trim(), text, source, complete, child, language)
+        require(issue == null) { issue ?: "The content check couldn't finish." }
+        val existing = id?.let { wanted -> stories.firstOrNull { it.id == wanted } }
+        require(existing == null || existing.profileId == profile) { "This story belongs to another profile." }
+        val saved = if (existing == null) SavedStory(id = id ?: UUID.randomUUID().toString(), profileId = profile,
+            title = title.trim(), text = text, approved = true, source = source, language = language)
+        else existing.copy(title = title.trim(), text = text, approved = true, complete = true, position = 0,
+            revision = existing.revision + 1, source = source, language = language)
+        return copy(stories = if (existing == null) stories + saved else stories.map { if (it.id == id) saved else it }).checked()
     }
     fun shelf(profile: String) = stories.filter { it.profileId == profile && it.approved && it.complete }
     fun saveDraft(profile: String, title: String, text: String, complete: Boolean): FamilyLibrary =

@@ -13,15 +13,12 @@ import kotlinx.coroutines.sync.withLock
 
 data class FamilyState(
     val loading: Boolean = true, val saving: Boolean = false, val ready: Boolean = false,
-    val pinSet: Boolean = false, val parent: Boolean = false, val error: String? = null,
-    val library: FamilyLibrary = FamilyLibrary(), val selectedProfile: String? = null,
+    val error: String? = null, val library: FamilyLibrary = FamilyLibrary(), val selectedProfile: String? = null,
 )
 class FamilyViewModel(application: Application) : AndroidViewModel(application) {
     private val store = LibraryStore(application)
-    private val pin = ParentPin(application)
     private val mutable = MutableStateFlow(FamilyState())
     val state = mutable.asStateFlow()
-    private var session = 0
     private val writes = Mutex()
     init { reload() }
     fun reload() {
@@ -31,77 +28,71 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
             try {
                 val library = withContext(Dispatchers.IO) { store.read() }
                 mutable.value = mutable.value.copy(library = library, ready = true,
-                    pinSet = pin.configured(), selectedProfile = library.profiles.firstOrNull()?.id)
+                    selectedProfile = library.profiles.firstOrNull()?.id)
             } catch (_: Exception) {
                 mutable.value = mutable.value.copy(ready = false, error = "Your library couldn't be opened. Existing files have been preserved. Free some space or retry.")
             } finally { mutable.value = mutable.value.copy(loading = false) }
         }
     }
-    fun lock() { session++; mutable.value = mutable.value.copy(parent = false, error = null) }
     fun clearError() { mutable.value = mutable.value.copy(error = null) }
-    fun unlock(value: String, confirmation: String? = null, change: Boolean = false) {
-        if (mutable.value.saving || !mutable.value.ready || (change && !mutable.value.parent)) return
-        val attempt = session
-        mutable.value = mutable.value.copy(saving = true, error = null)
-        viewModelScope.launch {
-            try {
-                withContext(Dispatchers.IO) {
-                    if (!pin.configured() || change) {
-                        require(value == confirmation) { "The two PINs must match." }; pin.set(value)
-                    } else pin.verify(value)
-                }
-                if (attempt == session) mutable.value = mutable.value.copy(parent = true, pinSet = true)
-                else mutable.value = mutable.value.copy(pinSet = pin.configured())
-            } catch (e: Exception) { mutable.value = mutable.value.copy(error = e.message ?: "PIN could not be checked.") }
-            finally { mutable.value = mutable.value.copy(saving = false) }
-        }
-    }
     fun selectProfile(id: String) {
-        if (mutable.value.library.profiles.any { it.id == id }) mutable.value = mutable.value.copy(selectedProfile = id)
+        if (!mutable.value.saving && mutable.value.library.profiles.any { it.id == id })
+            mutable.value = mutable.value.copy(selectedProfile = id, error = null)
     }
-    private fun update(parentRequired: Boolean = true, done: () -> Unit = {}, transform: (FamilyLibrary) -> FamilyLibrary) {
-        val requested = mutable.value
-        if (!requested.ready || requested.loading || (parentRequired && (!requested.parent || requested.saving))) return
+    private fun update(done: () -> Unit = {}, transform: (FamilyLibrary) -> FamilyLibrary) {
+        if (!mutable.value.ready || mutable.value.loading) return
         viewModelScope.launch {
             writes.withLock {
-            val current = mutable.value
-            if (parentRequired && !current.parent) return@withLock
-            mutable.value = current.copy(saving = true, error = null)
-            var audioChange = false
-            try {
-                val updated = transform(current.library)
-                audioChange = AudioGate.begin(current.library, updated)
-                if (audioChange) AudioGate.awaitPreparation?.invoke()
-                val cleanupFailed = withContext(Dispatchers.IO) {
-                    if (updated != current.library) store.write(updated)
-                    audioChange && runCatching { NarrationCache(getApplication()).prune(updated) }.isFailure
-                }
-                mutable.value = mutable.value.copy(library = updated, error = if (cleanupFailed)
-                    "Library saved. Old cached audio needs attention; clear cached narration in parent Settings." else null)
-                done()
-            } catch (e: Exception) { mutable.value = mutable.value.copy(error = e.message ?: "Could not save. Your previous library is unchanged.") }
-            finally { if (audioChange) AudioGate.finish(); mutable.value = mutable.value.copy(saving = false) }
+                val current = mutable.value
+                mutable.value = current.copy(saving = true, error = null)
+                var audioChange = false
+                try {
+                    val updated = transform(current.library)
+                    audioChange = AudioGate.begin(current.library, updated)
+                    if (audioChange) AudioGate.awaitPreparation?.invoke()
+                    val cleanupFailed = withContext(Dispatchers.IO) {
+                        if (updated != current.library) store.write(updated)
+                        audioChange && runCatching { NarrationCache(getApplication()).prune(updated) }.isFailure
+                    }
+                    mutable.value = mutable.value.copy(library = updated,
+                        selectedProfile = mutable.value.selectedProfile?.takeIf { id -> updated.profiles.any { it.id == id } }
+                            ?: updated.profiles.firstOrNull()?.id,
+                        error = if (cleanupFailed) "Library saved. Clear old cached narration in Settings when convenient." else null)
+                    done()
+                } catch (e: Exception) { mutable.value = mutable.value.copy(error = e.message ?: "Could not save. Your previous library is unchanged.") }
+                finally { if (audioChange) AudioGate.finish(); mutable.value = mutable.value.copy(saving = false) }
             }
         }
     }
-    fun addProfile(name: String, avatar: Int) = update { it.addProfile(name, avatar) }
-    fun saveDraft(profile: String, draft: StoryDraft, done: () -> Unit) = update(done = done) {
-        val first = draft.text.lineSequence().firstOrNull { it.isNotBlank() }?.trim()?.removePrefix("#")?.trim()
-        it.saveDraft(profile, first?.take(100)?.takeIf(String::isNotBlank) ?: "A little adventure", draft.text, draft.complete)
+    fun saveProfile(id: String?, name: String, avatar: Int, from: Int, to: Int, done: () -> Unit) = update(done) {
+        it.saveProfile(id, name, avatar, from, to)
     }
-    fun edit(id: String, title: String, text: String, done: () -> Unit) = update(done = done) { it.edit(id, title, text) }
-    fun importStory(profile: String, title: String, text: String, englishConfirmed: Boolean, done: () -> Unit) =
-        update(done = done) { it.importStory(profile, title, text, englishConfirmed) }
-    fun approve(id: String) = update { it.approve(id) }
-    fun delete(id: String) = update { it.delete(id) }
-    fun progress(id: String, offset: Int) = update(parentRequired = false) { it.progress(id, offset) }
-    fun appearance(size: Int, theme: String) = update(parentRequired = false) {
-        it.copy(fontSize = size.coerceIn(16, 32), appearance = theme).checked()
+    fun deleteProfile(id: String, done: () -> Unit) = update(done) { it.deleteProfile(id) }
+    fun saveGenerated(draft: StoryDraft, done: (String) -> Unit) = update(done = {
+        mutable.value = mutable.value.copy(selectedProfile = draft.guidance?.profileId ?: mutable.value.selectedProfile)
+        done(draft.id)
+    }) { library ->
+        if (library.stories.any { it.id == draft.id }) library else {
+            val guidance = requireNotNull(draft.guidance) { "Choose a profile and generate again." }.checked()
+            val child = library.profiles.firstOrNull { it.id == guidance.profileId } ?: error("The profile no longer exists.")
+            require(child.ageFrom == guidance.ageFrom && child.ageTo == guidance.ageTo) { "The profile's age range changed. Generate again." }
+            val first = draft.text.lineSequence().firstOrNull { it.isNotBlank() }?.trim()?.removePrefix("#")?.trim()
+            library.publish(child.id, first?.take(100)?.takeIf(String::isNotBlank) ?: "A little adventure",
+                draft.text, guidance.language, StorySource.GENERATED, draft.complete, draft.id)
+        }
     }
+    fun bringStory(profile: String, title: String, text: String, language: StoryLanguage, editId: String?, done: (String) -> Unit) {
+        val id = editId ?: java.util.UUID.randomUUID().toString()
+        update(done = { done(id) }) { it.publish(profile, title, text, language, StorySource.PASTED, id = id) }
+    }
+    fun delete(id: String, done: () -> Unit = {}) = update(done) { it.delete(id) }
+    fun progress(id: String, offset: Int) = update { it.progress(id, offset) }
+    fun appearance(size: Int, theme: String) = update { it.copy(fontSize = size.coerceIn(16, 32), appearance = theme).checked() }
+    fun readerStyle(font: String, spacing: String) = update { it.copy(readerFont = font, readerSpacing = spacing).checked() }
     fun createGroup(profile: String, title: String, kind: GroupKind) = update { it.createGroup(profile, title, kind) }
     fun deleteGroup(id: String) = update { it.deleteGroup(id) }
     fun addToGroup(group: String, story: String) = update { it.addToGroup(group, story) }
     fun removeEntry(group: String, entry: String) = update { it.removeEntry(group, entry) }
     fun moveEntry(group: String, entry: String, direction: Int) = update { it.moveEntry(group, entry, direction) }
-    fun readingGroup(group: String, entry: String) = update(parentRequired = false) { it.readingGroup(group, entry) }
+    fun readingGroup(group: String, entry: String) = update { it.readingGroup(group, entry) }
 }

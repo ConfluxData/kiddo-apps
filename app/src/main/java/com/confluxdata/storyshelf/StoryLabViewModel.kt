@@ -15,7 +15,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 
 data class StoryLabState(
-    val parentConfirmed: Boolean = false,
     val idea: String = "A small dragon and a squirrel learn to share a moonlit garden",
     val modelReady: Boolean = false,
     val busy: Boolean = false,
@@ -39,17 +38,15 @@ class StoryLabViewModel(application: Application) : AndroidViewModel(application
     val state = mutableState.asStateFlow()
     private var job: Job? = null
     private var nativePrepared = false
-    private var pendingSelection: Pair<android.net.Uri, Boolean>? = null
 
     fun selectedModelFile(uri: android.net.Uri, folder: Boolean) {
-        if (!mutableState.value.parentConfirmed) { pendingSelection = uri to folder; return }
         if (folder) selectFolder(uri) else importModel(uri)
     }
 
     init { checkSavedModel() }
 
     fun changeTokenSize(size: TokenSize) {
-        if (mutableState.value.busy || !mutableState.value.parentConfirmed) return
+        if (mutableState.value.busy) return
         models.saveTokenSize(size)
         mutableState.value = mutableState.value.copy(tokenSize = size)
     }
@@ -60,7 +57,7 @@ class StoryLabViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun selectFolder(uri: android.net.Uri) {
-        if (mutableState.value.busy || !mutableState.value.parentConfirmed) return
+        if (mutableState.value.busy) return
         runModelSetup { models.selectFolder(uri) }
     }
 
@@ -86,21 +83,13 @@ class StoryLabViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    fun confirmParent() {
-        mutableState.value = mutableState.value.copy(parentConfirmed = true)
-        pendingSelection?.let { (uri, folder) ->
-            pendingSelection = null
-            if (folder) selectFolder(uri) else importModel(uri)
-        }
-    }
-    fun lockParent() { mutableState.value = mutableState.value.copy(parentConfirmed = false) }
     fun clearDraft() { mutableState.value = mutableState.value.copy(draft = null) }
     fun ideaChanged(idea: String) {
         if (!mutableState.value.busy) mutableState.value = mutableState.value.copy(idea = idea.take(StoryPolicy.MAX_IDEA), draft = null)
     }
 
     fun downloadModel() {
-        if (mutableState.value.busy || !mutableState.value.parentConfirmed || models.isReady()) return
+        if (mutableState.value.busy || models.isReady()) return
         if (!models.hasFolder()) {
             mutableState.value = mutableState.value.copy(status = "Choose a reusable model folder in Settings first.")
             return
@@ -136,7 +125,7 @@ class StoryLabViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun importModel(uri: android.net.Uri) {
-        if (mutableState.value.busy || !mutableState.value.parentConfirmed) return
+        if (mutableState.value.busy) return
         mutableState.value = mutableState.value.copy(busy = true, draft = null, status = "Importing and verifying model (491 MB)…")
         job = viewModelScope.launch {
             try {
@@ -152,10 +141,10 @@ class StoryLabViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    fun generate() {
+    fun generate(guidance: StoryGuidance) {
         val current = mutableState.value
-        if (current.busy || !current.parentConfirmed || !current.modelReady) return
-        val issue = StoryPolicy.validateIdea(current.idea)
+        if (current.busy || !current.modelReady) return
+        val issue = runCatching { guidance.checked() }.exceptionOrNull()?.message ?: StoryPolicy.validateIdea(current.idea)
         if (issue != null) { mutableState.value = current.copy(status = issue, draft = null); return }
         try {
             generator.prepare()
@@ -186,10 +175,10 @@ class StoryLabViewModel(application: Application) : AndroidViewModel(application
                 }
             }
             try {
-                val draft = generator.generate(current.idea, current.tokenSize.maxTokens)
+                val draft = generator.generate(current.idea, current.tokenSize.maxTokens, guidance)
                 mutableState.value = mutableState.value.copy(
                     draft = draft,
-                    status = if (draft.complete) "Draft ready — parent review required." else "Token limit reached — unfinished draft. Try a shorter idea.",
+                    status = if (draft.complete) "Story ready. Checking before saving to your bookshelf." else "Token limit reached. This unfinished story has not been added to the bookshelf. Try a shorter idea.",
                 )
             } catch (_: CancellationException) {
                 mutableState.value = mutableState.value.copy(status = "Cancelled. No story was saved.")

@@ -43,7 +43,7 @@ class NarrationViewModel(application: Application) : AndroidViewModel(applicatio
                 controller = future.get().also { player -> player.addListener(object : Player.Listener {
                     override fun onEvents(player: Player, events: Player.Events) { refresh() }
                     override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
-                        mutable.value = mutable.value.copy(error = "Audio couldn't be played. Tap Narrate to recreate missing audio, or ask a parent to check the offline voice.")
+                        mutable.value = mutable.value.copy(error = "Audio couldn't be played. Tap Narrate to recreate missing audio, or check the offline voice in Settings.")
                     }
                 }) }
                 refresh()
@@ -67,11 +67,11 @@ class NarrationViewModel(application: Application) : AndroidViewModel(applicatio
         val player = controller ?: return
         if (task?.isActive == true || AudioGate.editing) return
         if (entries.isEmpty() || entries.any { (_, story) -> library.shelf(profile).none { it.id == story.id && it.revision == story.revision } }) {
-            mutable.value = mutable.value.copy(error = "This queue has no approved stories ready to narrate."); return
+            mutable.value = mutable.value.copy(error = "This queue has no stories ready to narrate."); return
         }
         player.pause()
         val epoch = AudioGate.epoch
-        mutable.value = mutable.value.copy(preparing = true, error = null, status = "Checking installed offline English voices…")
+        mutable.value = mutable.value.copy(preparing = true, error = null, status = "Checking matching offline voices…")
         task = viewModelScope.launch {
             try {
                 val audio = cache.render(entries.map { it.second }) { message ->
@@ -110,8 +110,8 @@ class NarrationViewModel(application: Application) : AndroidViewModel(applicatio
     fun skip(next: Boolean) { controller?.let { if (next) it.seekToNextMediaItem() else it.seekToPreviousMediaItem() } }
     fun speed(speed: Float) { if (speed in listOf(.75f, 1f, 1.25f, 1.5f)) controller?.setPlaybackSpeed(speed) }
     fun timer(minutes: Int) { controller?.sendCustomCommand(SessionCommand(StoryPlaybackService.SLEEP, Bundle.EMPTY), Bundle().apply { putInt("minutes", minutes) }) }
-    fun clearCache(parent: Boolean) {
-        if (!parent || mutable.value.preparing) return
+    fun clearCache() {
+        if (mutable.value.preparing) return
         AudioGate.invalidate(); stop()
         task = viewModelScope.launch {
             mutable.value = mutable.value.copy(preparing = true, error = null, status = "Clearing cached audio…")

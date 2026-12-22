@@ -20,10 +20,11 @@ object AudioPolicy {
     }
     fun key(story: SavedStory, engine: String, version: Long, voice: String): String {
         require(story.approved && story.complete)
-        val content = "v1\u0000${story.id}\u0000${story.revision}\u0000en\u0000$engine\u0000$version\u0000$voice\u0000${story.title}\n${story.text}"
+        val content = "v2\u0000${story.id}\u0000${story.revision}\u0000${story.language.tag}\u0000$engine\u0000$version\u0000$voice\u0000${story.title}\n${story.text}"
         return MessageDigest.getInstance("SHA-256").digest(content.toByteArray()).joinToString("") { "%02x".format(it) }
     }
-    fun eligible(language: String, network: Boolean, notInstalled: Boolean) = language == "en" && !network && !notInstalled
+    fun eligible(language: String, network: Boolean, notInstalled: Boolean, requested: String = "en") =
+        language == requested && requested in StoryLanguage.entries.map { it.tag } && !network && !notInstalled
 }
 
 /** Main-thread interlock: revoke queued/playing audio before committing an approval/content/queue change. */
@@ -34,8 +35,8 @@ object AudioGate {
     var cancelPreparation: (() -> Unit)? = null
     var awaitPreparation: (suspend () -> Unit)? = null
     fun begin(old: FamilyLibrary, next: FamilyLibrary): Boolean {
-        val oldStories = old.stories.map { listOf(it.id, it.revision, it.approved, it.complete) }
-        val newStories = next.stories.map { listOf(it.id, it.revision, it.approved, it.complete) }
+        val oldStories = old.stories.map { listOf(it.id, it.revision, it.approved, it.complete, it.language) }
+        val newStories = next.stories.map { listOf(it.id, it.revision, it.approved, it.complete, it.language) }
         val changed = oldStories != newStories || old.groups.map { it.copy(readingEntry = null) } != next.groups.map { it.copy(readingEntry = null) }
         if (changed) {
             epoch++; editing = true

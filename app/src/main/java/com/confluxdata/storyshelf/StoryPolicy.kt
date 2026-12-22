@@ -13,6 +13,13 @@ object StoryPolicy {
         |Output only the story. No analysis, reasoning, chat transcript or instructions."""
     val prompt: String = SYSTEM.trimMargin() +
         "\nTell the story once. Do not repeat sentences or paragraphs. Finish with THE END on its own line."
+    fun promptFor(guidance: StoryGuidance): String {
+        guidance.checked()
+        val words = when (guidance.length) { "Medium" -> 240; "Long" -> 360; else -> 120 }
+        return prompt.replace("aged 5 to 8", "aged ${guidance.ageFrom} to ${guidance.ageTo}")
+            .replace("about 120 words", "about $words words") +
+            "\nMood: ${guidance.mood}. Use vocabulary suitable for the youngest age in the range. Keep tension mild and avoid frightening themes."
+    }
 
     private val restricted = Regex(
         "(?i)\\b(sex|sexual|porn|suicide|kill|murder|gore|weapon|bomb|address|telephone|password)\\b",
@@ -27,7 +34,7 @@ object StoryPolicy {
         else -> null
     }
 
-    // This is a conservative screen, not a safety certification. Drafts remain parent-only.
+    // Conservative format/content screen; this does not certify semantic child safety.
     fun validateDraft(text: String): String? = when {
         text.length !in 80..1_000_000 -> "The model did not produce a usable story. Try another idea."
         restricted.containsMatchIn(text) -> "This draft was held back by the content screen. Try a gentler idea."
@@ -48,7 +55,8 @@ object StoryPolicy {
     }
 }
 
-data class StoryDraft(val text: String, val complete: Boolean, val elapsedMs: Long)
+data class StoryDraft(val text: String, val complete: Boolean, val elapsedMs: Long,
+    val guidance: StoryGuidance? = null, val id: String = java.util.UUID.randomUUID().toString())
 
 enum class GenerationStage(val label: String) {
     LOADING_MODEL("Loading model"), PREPARING_IDEA("Processing story idea"),
@@ -59,6 +67,6 @@ data class GenerationProgress(val stage: GenerationStage, val tokens: Int)
 interface StoryGenerator : AutoCloseable {
     fun prepare()
     fun progress(): GenerationProgress
-    suspend fun generate(idea: String, maxTokens: Int): StoryDraft
+    suspend fun generate(idea: String, maxTokens: Int, guidance: StoryGuidance): StoryDraft
     fun cancel()
 }

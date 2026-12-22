@@ -86,9 +86,9 @@ class StoryPlaybackService : MediaSessionService() {
                                 val index = pieces[1].toInt()
                                 require(index in narration.durations.indices)
                                 val story = library.stories.firstOrNull { it.id == narration.storyId && it.revision == narration.revision && it.approved && it.complete }
-                                    ?: error("This story needs parent approval before playback.")
+                                    ?: error("This story is no longer eligible for playback. Open it from the bookshelf again.")
                                 MediaItem.Builder().setMediaId(item.mediaId).setUri(narration.file(index).toURI().toString())
-                                    .setMediaMetadata(MediaMetadata.Builder().setTitle(story.title).setArtist("StoryShelf · English")
+                                    .setMediaMetadata(MediaMetadata.Builder().setTitle(story.title).setArtist("StoryShelf · ${story.language.label}")
                                         .setExtras(Bundle().apply {
                                             putString("queue", item.mediaMetadata.extras?.getString("queue")?.take(80))
                                         }).build()).build()

@@ -10,6 +10,14 @@ Latest direction: **2026-12-22 — profiles, age ranges and free/premium generat
 - Generated/pasted stories can enter the selected profile's bookshelf without a separate human-review workflow, subject to automated content/format checks. Publication behavior is a planned change, not already implemented.
 - No unrestricted assistant/chat experience, ads, tracking or public sharing added by this decision. Development uses fictional data; no personal child data in logs/Git.
 
+## Language and bringing a story (2026-12-22)
+
+- Use **Bring your story** for the import destination/action, replacing “Paste story.” Pasting remains the initial input method; this does not add file or URL import.
+- Generation asks **Create story in** before starting, independently of the language used to describe the idea. Target language choices are English, Hindi and Marathi; actual availability depends on validated model/provider support. Do not silently generate in a different language or move a local request to Premium.
+- Import asks for the **story's existing language** before saving. A future language detector may suggest an editable value; uncertain, short, mixed-language or ambiguous results require an explicit choice. Language selection labels the existing text; it does not translate it. The current wireframe uses the explicit-choice path and contains no real language detector.
+- Store the selected/confirmed language with each story and retain it through save, reader and narration. Narration uses a matching available offline voice, with a clear missing-voice state; never substitute another language silently.
+- Wireframe choices describe the proposed UI, not delivered multilingual generation, detection, screening or voice capability. v0.10 remains English-only until language-specific quality/safety/voice checks pass.
+
 ## Generation tiers
 
 | Tier | Intended behavior | Connectivity and allowance |
@@ -60,9 +68,11 @@ Checked 2026-12-22:
 - Bottom navigation: **Bookshelf · Create · Settings**.
 - Bookshelf contains **Stories / Playlists**; playlists are ordered references to stories, not a separate global destination. Collections remain inside the bookshelf.
 - The active profile dropdown stays at the top; all story/playlist views use that selected profile and its age range.
-- Create contains generation and paste import; Settings groups the less frequent configuration. Screen-level layouts, age bands and save/tier details remain to design one flow at a time. Approval of this structure does not mean the v0.10 runtime has changed.
+- Create contains **Generate / Bring your story**, both with language controls; Settings groups the less frequent configuration. Wireframes broadly accepted 2026-12-22, with import naming and language changes requested. Age bands and save/tier details still need refinement. Approval of this structure does not mean the v0.10 runtime has changed.
 
 ## Next work and retained constraints
+
+Wireframe palette approved 2026-12-22: warm cream `#FFF8EE`, deep teal `#176B63`, dark ink `#243447`, soft peach `#F2AA91`, lavender `#DCD6F7` and sunshine yellow `#F4C95D`. Use teal for primary actions/selected navigation, dark text on light surfaces, accents on profile symbols/cover placeholders and restrained cream reading pages. Pair white text with teal buttons and dark ink with pastels; keep theme-aware dark counterparts. This palette is applied to the design preview; Android theming is not yet changed.
 
 **UI is the next discussion**, one flow at a time: profile/age setup, creation/import/save, bookshelf/navigation and tier presentation before implementing the redesign. Provider eligibility, wallet ownership and secure backend choices remain separate decisions; do not fabricate prices/credit packages.
 

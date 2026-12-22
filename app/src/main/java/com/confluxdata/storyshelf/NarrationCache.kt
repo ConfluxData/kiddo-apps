@@ -63,7 +63,7 @@ class NarrationCache(private val context: Context) {
         val tts = withContext(Dispatchers.Main) { TextToSpeech(context) { ready.complete(it) } }
         val awaiting = ConcurrentHashMap<String, CompletableDeferred<Unit>>()
         try {
-            require(withTimeout(15_000) { ready.await() } == TextToSpeech.SUCCESS) { "No text-to-speech engine is ready. Ask a parent to check Android speech settings." }
+            require(withTimeout(15_000) { ready.await() } == TextToSpeech.SUCCESS) { "No text-to-speech engine is ready. Check Android speech settings." }
             tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                 override fun onStart(utteranceId: String?) = Unit
                 override fun onDone(utteranceId: String?) { utteranceId?.let { awaiting.remove(it)?.complete(Unit) } }
@@ -74,12 +74,13 @@ class NarrationCache(private val context: Context) {
                     utteranceId?.let { awaiting.remove(it)?.completeExceptionally(IllegalStateException("The offline voice stopped. Tap Narrate to retry.")) }
                 }
             })
-            val voice = tts.voices.orEmpty().filter { v -> AudioPolicy.eligible(v.locale.language,
-                v.isNetworkConnectionRequired, v.features.orEmpty().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)) }
-                .sortedWith(compareByDescending<android.speech.tts.Voice> { it.locale.country == "IN" }
-                    .thenByDescending { it.quality }.thenBy { it.name }).firstOrNull()
-                ?: error("No installed offline English voice was found. A parent can add one in Android text-to-speech settings, then retry. No cloud voice was used.")
-            require(tts.setVoice(voice) == TextToSpeech.SUCCESS && tts.voice?.name == voice.name) { "The installed offline voice could not be selected." }
+            val voices = stories.map { it.language }.distinct().associateWith { language ->
+                tts.voices.orEmpty().filter { v -> AudioPolicy.eligible(v.locale.language,
+                    v.isNetworkConnectionRequired, v.features.orEmpty().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED), language.tag) }
+                    .sortedWith(compareByDescending<android.speech.tts.Voice> { it.locale.country == "IN" }
+                        .thenByDescending { it.quality }.thenBy { it.name }).firstOrNull()
+                    ?: error("No installed offline ${language.label} voice was found. Add one in Android speech settings, then retry. You can still read the story.")
+            }
             require(tts.setSpeechRate(1f) == TextToSpeech.SUCCESS && tts.setPitch(1f) == TextToSpeech.SUCCESS) { "The offline voice could not use the standard reading settings." }
             val engine = tts.defaultEngine ?: error("No speech engine selected.")
             val version = context.packageManager.getPackageInfo(engine, 0).longVersionCode
@@ -87,6 +88,8 @@ class NarrationCache(private val context: Context) {
             withTimeout(300_000) {
                 stories.forEachIndexed { storyIndex, story ->
                     currentCoroutineContext().ensureActive()
+                    val voice = voices.getValue(story.language)
+                    require(tts.setVoice(voice) == TextToSpeech.SUCCESS && tts.voice?.name == voice.name) { "The installed offline voice could not be selected." }
                     val key = AudioPolicy.key(story, engine, version, voice.name)
                     val cached = read(key)
                     if (cached != null) { results += cached; progress("Reusing audio · story ${storyIndex + 1} of ${stories.size}") }
@@ -99,7 +102,7 @@ class NarrationCache(private val context: Context) {
                             parts.forEachIndexed { index, part ->
                                 currentCoroutineContext().ensureActive()
                                 check(root.usableSpace > 20_000_000) { "Not enough free space for narration. Free space or clear cached audio." }
-                                check(root.walkTopDown().filter { it.isFile }.sumOf { it.length() } < 256_000_000) { "Audio cache is full. Ask a parent to clear it in Settings." }
+                                check(root.walkTopDown().filter { it.isFile }.sumOf { it.length() } < 256_000_000) { "Audio cache is full. Clear cached narration in Settings." }
                                 progress("Creating offline audio · story ${storyIndex + 1}/${stories.size} · section ${index + 1}/${parts.size}")
                                 check(tts.voice?.name == voice.name && tts.voice?.isNetworkConnectionRequired == false) { "Offline voice changed. Please retry." }
                                 val file = File(dir, "$index.wav")

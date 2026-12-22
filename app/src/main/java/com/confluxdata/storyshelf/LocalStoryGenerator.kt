@@ -31,7 +31,8 @@ class LocalStoryGenerator(private val models: ModelStore) : StoryGenerator {
         return GenerationProgress(GenerationStage.entries[(values[0] - 1).coerceIn(0, 3)], values[1])
     }
 
-    override suspend fun generate(idea: String, maxTokens: Int): StoryDraft = withContext(dispatcher) {
+    override suspend fun generate(idea: String, maxTokens: Int, guidance: StoryGuidance): StoryDraft = withContext(dispatcher) {
+        guidance.checked()
         require(TokenSize.isAllowed(maxTokens)) { "Choose a token size from Settings." }
         require(StoryPolicy.validateIdea(idea) == null) { "Invalid story idea." }
         check(models.isReady()) { "Import the verified story model first." }
@@ -39,7 +40,7 @@ class LocalStoryGenerator(private val models: ModelStore) : StoryGenerator {
         val started = SystemClock.elapsedRealtime()
         val result = NativeStory.generate(
             models.file.absolutePath.toByteArray(Charsets.UTF_8),
-            StoryPolicy.prompt.toByteArray(Charsets.UTF_8),
+            StoryPolicy.promptFor(guidance).toByteArray(Charsets.UTF_8),
             idea.trim().toByteArray(Charsets.UTF_8), maxTokens,
         )
         currentCoroutineContext().ensureActive()
@@ -47,6 +48,6 @@ class LocalStoryGenerator(private val models: ModelStore) : StoryGenerator {
         val text = result.copyOfRange(1, result.size).toString(Charsets.UTF_8).trim()
         val problem = StoryPolicy.validateDraft(text)
         check(problem == null) { problem ?: "Draft rejected." }
-        StoryDraft(text, result[0] == 0.toByte(), SystemClock.elapsedRealtime() - started)
+        StoryDraft(text, result[0] == 0.toByte(), SystemClock.elapsedRealtime() - started, guidance)
     }
 }
