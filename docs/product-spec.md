@@ -1,13 +1,13 @@
 # StoryShelf product requirements
 
-Latest direction: **2026-12-22 — profiles, age ranges and free/premium generation**. This supersedes conflicting parent-PIN/manual-approval/offline-only requirements in the starter and earlier discussions. The user requested recording the change and discussing UI next. **No runtime changes in this update:** delivered v0.10 still has the old PIN/review flow and local generation only.
+Latest direction: **2026-12-22 — profiles, age ranges and free/premium generation**. This supersedes conflicting parent-PIN/manual-approval/offline-only requirements in the starter and earlier discussions. User authorized implementing approved wireframes in the APK. **v0.11 implements the native UI and local data migration** described in [ui-redesign.md](ui-redesign.md); premium/Drive remain unconfigured, local generation remains English-only, and phone checks are NOT RUN.
 
 ## Core experience
 
 - Maximum **three profiles**, each with a nickname, **age range**, its own bookshelf, collections/playlists and reading/listening progress. Enforce the cap on creation, future import and restore without silently discarding profiles.
 - Age range guides vocabulary, themes, intensity and story length for local and premium generation. Exact ranges and existing-profile migration will be discussed with UI; do not invent fixed bands or collect exact DOB.
 - Remove in-app parent mode, onboarding PIN and mandatory human review/approval. Do not replace them with another hidden parent gate.
-- Generated/pasted stories can enter the selected profile's bookshelf without a separate human-review workflow, subject to automated content/format checks. Publication behavior is a planned change, not already implemented.
+- v0.11 generated/imported stories enter the selected profile's bookshelf without a separate human-review workflow after bounded content/format checks. Incomplete or flagged results stay unavailable; checks are not a safety guarantee.
 - No unrestricted assistant/chat experience, ads, tracking or public sharing added by this decision. Development uses fictional data; no personal child data in logs/Git.
 
 ## Language and bringing a story (2026-12-22)
@@ -16,7 +16,7 @@ Latest direction: **2026-12-22 — profiles, age ranges and free/premium generat
 - Generation asks **Create story in** before starting, independently of the language used to describe the idea. Target language choices are English, Hindi and Marathi; actual availability depends on validated model/provider support. Do not silently generate in a different language or move a local request to Premium.
 - Import asks for the **story's existing language** before saving. A future language detector may suggest an editable value; uncertain, short, mixed-language or ambiguous results require an explicit choice. Language selection labels the existing text; it does not translate it. The current wireframe uses the explicit-choice path and contains no real language detector.
 - Store the selected/confirmed language with each story and retain it through save, reader and narration. Narration uses a matching available offline voice, with a clear missing-voice state; never substitute another language silently.
-- Wireframe choices describe the proposed UI, not delivered multilingual generation, detection, screening or voice capability. v0.10 remains English-only until language-specific quality/safety/voice checks pass.
+- v0.11 imports/reads explicit English/Hindi/Marathi text and selects matching installed offline voices; phone quality/availability checks remain NOT RUN. Local generation is English-only; automatic detection and non-English generation remain unavailable pending validation.
 
 ## Generation tiers
 
@@ -35,7 +35,7 @@ Credit quantity, cost per story, refill/expiry, purchases, wallet ownership (app
 
 Retain age-conditioned prompts, input validation and output screening before publishing/narrating. Flagged, incomplete, malformed or uncertain results need clear retry/edit/failure handling and must remain unavailable. Current prompts/keyword checks are not a child-safety guarantee; contextual screening needs evaluation.
 
-Define re-screening/audio invalidation when text or profile age changes. Preserve saved data and define a migration for existing drafts/approval flags; do not remove the UI by marking every old draft approved. Until that redesign is implemented, current runtime eligibility checks remain intact.
+v0.11 reruns the bounded content screen on edits/age changes, invalidates obsolete audio, and preserves old pending drafts off shelves/queues in schema 4. Historical approved stories are retained; no bulk approval. Internal `approved` remains the legacy field name for exact-revision eligibility. See [migration details](ui-redesign.md); this does not establish a semantic safety benchmark.
 
 Story age bands are not legal age verification or consent. Provider suitability, minors' data handling and purchase authorization remain separate design requirements.
 
@@ -54,7 +54,7 @@ Checked 2026-12-22:
 - Each profile keeps its own bookshelf and named collections/ordered playlists, with shared story references and stable entry IDs/resume. Do not duplicate text/audio for each placement.
 - Retain the Kindle-like reader direction: page turns, font controls, themes, chapters and resume. [Family UI](family-ui.md) records the historical delivered subset.
 - Retain Narrate with installed offline voices, cached audio, background controls, seek/speed, timer and resume. Missing voice/data must not silently become cloud speech or another language. Premium cloud narration was not requested.
-- Replace the manual-approval dependency with defined content/revision eligibility when implementing the new flow; failed screening must not become playable. [Listening](listening-playlists.md) and [paste import](story-import.md) describe the historical v0.9/v0.10 gates.
+- v0.11 uses exact-revision content eligibility in the new flow; failed screening must not become playable. [Listening](listening-playlists.md) and [paste import](story-import.md) describe historical v0.9/v0.10 gates.
 
 ## Storage and settings
 
@@ -68,12 +68,12 @@ Checked 2026-12-22:
 - Bottom navigation: **Bookshelf · Create · Settings**.
 - Bookshelf contains **Stories / Playlists**; playlists are ordered references to stories, not a separate global destination. Collections remain inside the bookshelf.
 - The active profile dropdown stays at the top; all story/playlist views use that selected profile and its age range.
-- Create contains **Generate / Bring your story**, both with language controls; Settings groups the less frequent configuration. Wireframes broadly accepted 2026-12-22, with import naming and language changes requested. Age bands and save/tier details still need refinement. Approval of this structure does not mean the v0.10 runtime has changed.
+- Create contains **Generate / Bring your story**, both with language controls; Settings groups the less frequent configuration. Wireframes accepted and implemented in v0.11; current defaults/migration and remaining tier limitations are in [implementation notes](ui-redesign.md).
 
 ## Next work and retained constraints
 
-Wireframe palette approved 2026-12-22: warm cream `#FFF8EE`, deep teal `#176B63`, dark ink `#243447`, soft peach `#F2AA91`, lavender `#DCD6F7` and sunshine yellow `#F4C95D`. Use teal for primary actions/selected navigation, dark text on light surfaces, accents on profile symbols/cover placeholders and restrained cream reading pages. Pair white text with teal buttons and dark ink with pastels; keep theme-aware dark counterparts. This palette is applied to the design preview; Android theming is not yet changed.
+Palette approved 2026-12-22 and applied to wireframes/native v0.11: warm cream `#FFF8EE`, deep teal `#176B63`, dark ink `#243447`, soft peach `#F2AA91`, lavender `#DCD6F7` and sunshine yellow `#F4C95D`. Teal actions/selected navigation, dark text on light surfaces, accented profiles/title covers and cream reading pages; white on teal, dark ink on pastels and dark counterparts.
 
-**UI is the next discussion**, one flow at a time: profile/age setup, creation/import/save, bookshelf/navigation and tier presentation before implementing the redesign. Provider eligibility, wallet ownership and secure backend choices remain separate decisions; do not fabricate prices/credit packages.
+**Next:** physical-phone validation and UI refinements. Provider eligibility, wallet ownership and secure backend choices remain separate decisions; do not fabricate prices/credit packages or enable unconfigured services.
 
 Retain Android 16+ (API 36), arm64, 8 GB target; GitHub CI-only builds/lint/Android tests and no Android SDK/tooling/Gradle execution on the laptop. Keep exact build/artifact evidence. User reports overall features working; this is not an itemized safety/voice/offline/reliability benchmark. Stable signing, backup/export, full reader/profile details, Hindi/Marathi and curated content remain pending.

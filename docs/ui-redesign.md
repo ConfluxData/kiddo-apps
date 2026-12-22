@@ -36,4 +36,11 @@ The v0.10 CI used an ephemeral debug signing key; its private key was not retain
 
 Phone checks NOT RUN: fresh/no-PIN onboarding, existing-library migration on compatible upgrade, three-profile cap/edit/delete/isolation, explicit language import/save/restart, generation/age/auto-save/cancel, reader font/spacing/theme/swipe/restart, group ordering and audio background/timer/cache invalidation. GitHub build/test success does not establish phone interaction or story safety/quality.
 
-CI run, commit and artifact evidence will be recorded after completion.
+## Build evidence (2026-12-22)
+
+- Initial [CI 51116681028](https://github.com/ConfluxData/kiddo-apps/actions/runs/51116681028) PASS for `72507a9`, 3m18s.
+- Final [CI 51117628913](https://github.com/ConfluxData/kiddo-apps/actions/runs/51117628913) **PASS**, source `2f7c28b97edb85297316bdb3a55f9912f8e11f6d`, job 4m04s. Final changes debounce duplicate writes, retain queued progress/idempotent auto-saves, expose real generation status across browsing tabs, match teal selection and save font-size slider on release.
+- [APK storyshelf-debug-19](https://github.com/ConfluxData/kiddo-apps/actions/runs/51117628913/artifacts/17571303932), three-day retention, 41,170,397 bytes; SHA256 `8cbce1c6bcfbedd58ee2ffa3b5cceb95d499234b7e00eb8a35fddc4defe5a0ec`.
+- Local download: `output/apk/storyshelf-v0.11/storyshelf-debug.apk`. Matching SHA256SUMS, ZIP CRC, arm64-only native libraries, ELF load alignment >=16 KB and final effective O3 in six compiler records verified. No bundled GGUF/audio.
+- [67 JVM tests](https://github.com/ConfluxData/kiddo-apps/actions/runs/51117628913/artifacts/17572247797), 0 failed/ignored; includes 12 new redesign/migration/publication/language regressions. Seven native repetition/completion scenarios PASS. [Lint](https://github.com/ConfluxData/kiddo-apps/actions/runs/51117628913/artifacts/17572972332): 0 errors, 25 warnings (toolchain/dependency/ABI/service/backup/resource/style warnings), not a warning-free claim.
+- Phone installation/interaction/real generation/voice/upgrade checks remain NOT RUN. CI did not use an Android emulator or validate the rendered UI.
