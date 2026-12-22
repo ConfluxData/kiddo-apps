@@ -1,5 +1,7 @@
 # StoryShelf: a local family story library
 
+**Latest planned direction (2026-12-22):** remove parent PIN/manual review; keep up to three profiles, each with an age range and its own bookshelf; offer free local small-model generation and a credit-limited premium API tier. [Updated product spec](docs/product-spec.md) records provider/credit constraints and undecided details. This is a requirements update: the v0.10 APK below still has earlier PIN/review/local-only behavior. UI redesign is the next discussion.
+
 Version 0.10 adds **Import story · paste text** in an unlocked parent's profile bookshelf: enter a title/paste English text, save for review, approve into the bookshelf, and Read/Narrate later. No story model is needed for imported text. [Import guide and phone checks](docs/story-import.md).
 
 StoryShelf brings the approved warm storybook design into Android: onboarding parent PIN, up to three nickname profiles, local drafts/review, approved bookshelves and a paged reader. Version 0.9 adds named collections/ordered playlists and approved English narration using an installed offline voice, cached audio, background media controls, seeking, speed, sleep timer and queue resume. See [listening scope and phone checks](docs/listening-playlists.md) and the [first family UI slice](docs/family-ui.md). Actual voice/device behavior is not yet validated. Google Drive sync remains disabled; [setup instructions](docs/google-drive-setup.md) are prepared as requested.
