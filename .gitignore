@@ -12,6 +12,7 @@ local.properties
 *.p12
 /tokens/
 client_secret*.json
+/output/story-lab/
 .env
 .env.*
 *.gguf

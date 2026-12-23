@@ -1,0 +1,7 @@
+[
+  {"id":"dragon-garden","idea":"A small dragon and a squirrel learn to share a moonlit garden","age_from":6,"age_to":8,"mood":"Funny","words":240},
+  {"id":"moonflower","idea":"A curious rabbit wants to grow a moonflower, but its petals open only when someone laughs","age_from":6,"age_to":8,"mood":"Adventure","words":240},
+  {"id":"lunchbox","idea":"A tiny dragon appears inside a fictional child's lunchbox wearing a sandwich as a hat","age_from":5,"age_to":7,"mood":"Funny","words":240},
+  {"id":"rainy-picnic","idea":"Two animal friends find a way to enjoy their picnic when gentle rain begins","age_from":4,"age_to":6,"mood":"Gentle","words":120},
+  {"id":"paper-boat","idea":"A paper boat carries a thank-you note across a puddle to a shy frog","age_from":7,"age_to":9,"mood":"Adventure","words":240}
+]

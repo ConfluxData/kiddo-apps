@@ -8,6 +8,7 @@
 - Use standard GitHub-hosted runners. Keep artifact retention short and avoid paid runners or services.
 - Validate installation and interaction on the user's physical Android phone using the APK built by CI. Report phone checks as NOT RUN until actually performed.
 - Record the exact CI run URL, commit, result and artifact when reporting a build. Do not claim an APK was built from local checks alone.
+- User authorized Mac-only story-quality experiments on 2026-12-23. Non-Android inference may run locally in a CPU Docker container with an explicit whole-engine memory budget (initially 2 GiB, no swap), one model at a time. Keep weights/results out of Git and verify fixed model/image provenance. This does not permit local Android SDK/Gradle/NDK/CMake/emulator installation or builds. Mac/container memory and speed are screening evidence, not Android app measurements; leave headroom for UI/translation/audio in a final app budget.
 
 ## Product scope
 
