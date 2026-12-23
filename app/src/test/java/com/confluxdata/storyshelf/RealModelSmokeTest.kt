@@ -12,10 +12,10 @@ class RealModelSmokeTest {
     private val cases = listOf(
         Case("legacy-english", "ENGLISH", StoryLanguage.ENGLISH, "A small dragon and a squirrel learn to share a moonlit garden"),
         Case("new-english", "MULTILINGUAL", StoryLanguage.ENGLISH, "A rabbit and a squirrel share a sunny garden"),
-        Case("marathi-english-idea", "MULTILINGUAL", StoryLanguage.MARATHI, "A rabbit and a squirrel share a sunny garden"),
-        Case("marathi-native-idea", "MULTILINGUAL", StoryLanguage.MARATHI, "एक ससा आणि खार मिळून बागेत झाड लावतात"),
-        Case("candidate-english-idea", "CANDIDATE_17", StoryLanguage.MARATHI, "A rabbit and a squirrel share a sunny garden"),
-        Case("candidate-native-idea", "CANDIDATE_17", StoryLanguage.MARATHI, "एक ससा आणि खार मिळून बागेत झाड लावतात"),
+        Case("candidate-english", "CANDIDATE_4", StoryLanguage.ENGLISH, "A rabbit and a squirrel share a sunny garden"),
+        Case("marathi-english-idea", "CANDIDATE_4", StoryLanguage.MARATHI, "A rabbit and a squirrel share a sunny garden"),
+        Case("marathi-native-idea", "CANDIDATE_4", StoryLanguage.MARATHI, "एक ससा आणि खार मिळून बागेत झाड लावतात"),
+        Case("marathi-turtle", "CANDIDATE_4", StoryLanguage.MARATHI, "A curious little girl finds a friendly turtle beside a pond"),
     )
     @Test fun realModelFixturesAndPublication() {
         val phase = System.getenv("STORYSHELF_SMOKE_PHASE") ?: return
@@ -26,9 +26,9 @@ class RealModelSmokeTest {
             val models = JSONObject()
             ModelKind.entries.forEach { model -> models.put(model.name, JSONObject()
                 .put("url", model.url).put("bytes", model.bytes).put("sha256", model.sha256)) }
-            models.put("CANDIDATE_17", JSONObject()
-                .put("url", "https://huggingface.co/unsloth/Qwen3-1.7B-GGUF/resolve/d7f544eead698dbd1f15126ef60b45a1e1933222/Qwen3-1.7B-Q4_K_M.gguf?download=true")
-                .put("bytes", 1107409472L).put("sha256", "b139949c5bd74937ad8ed8c8cf3d9ffb1e99c866c823204dc42c0d91fa181897"))
+            models.put("CANDIDATE_4", JSONObject()
+                .put("url", "https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/a06e946bb6b655725eafa393f4a9745d460374c9/Qwen3-4B-Instruct-2507-Q4_K_M.gguf?download=true")
+                .put("bytes", 2497281120L).put("sha256", "3605803b982cb64aead44f6c1b2ae36e3acdb41d8e46c8a94c6533bc4c67e597"))
             File(root, "models.json").writeText(models.toString(2))
             File(root, "cases.json").writeText(JSONArray(cases.map { JSONObject()
                 .put("name", it.name).put("model", it.model) }).toString(2))

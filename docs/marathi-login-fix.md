@@ -22,6 +22,8 @@ Actual Drive login still requires [Google Cloud Drive API, consent/test users an
 
 Local library/Drive backup/restore/undo behavior is unchanged. Real Google login/save/reload and physical-phone generation remain **NOT RUN** until actually performed. Never uninstall wanted stories to bypass a signing mismatch.
 
+The final v0.13 test app starts its stable signing lineage at package `com.confluxdata.storyshelf`, labelled **StoryShelf Next**, alongside historical `com.confluxdata.storyshelf.debug`. This prevents an incompatible signature from requiring removal of the old app and its private library. Libraries/grants are separate; model archive files can be reselected and verified, but stories are not automatically copied between packages. Register the exact installed package/public certificate shown in its connection setup.
+
 ## Validation evidence
 
 First [CI 51286023296](https://github.com/ConfluxData/kiddo-apps/actions/runs/51286023296), source `dfc6db278395b189c19fa3256394f7e1090884f1`: Android build/lint and all real native completions ran, but publication failed; **no APK was uploaded**. Fictional outputs show legacy English returned only an ending marker, new 0.6B English was readable, 0.6B Marathi with an English idea returned English, and native-idea Marathi was poor. Do not treat native completion as language validation. Next trial uses predominantly Marathi instructions/user framing, the previously working dragon idea for legacy English, aggregate publication diagnostics, and an additional CI-only Qwen3 1.7B candidate (1,107,409,472 bytes). Publication checks are unchanged. Human language-quality review remains required.

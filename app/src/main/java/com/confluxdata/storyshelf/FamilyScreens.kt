@@ -348,7 +348,7 @@ import androidx.compose.ui.unit.sp
                         Heading("StoryShelf", "Stories to read, listen to and keep together")
                         Text("Create an original adventure, or use Bring your story to paste one you have. Choose its language and save it to the selected profile's bookshelf.")
                         Text("Content checks are limited and do not guarantee that every story is suitable. This is a family prototype.", style = MaterialTheme.typography.bodySmall)
-                        Text("Version 0.12 · Android 16+ · Local model powered by llama.cpp and Qwen. Model files retain their Apache 2.0 licence.", style = MaterialTheme.typography.bodySmall)
+                        Text("Version 0.13 · Android 16+ · Local model powered by llama.cpp and Qwen. Model files retain their Apache 2.0 licence.", style = MaterialTheme.typography.bodySmall)
                     }
                 }
                 Spacer(Modifier.height(12.dp))

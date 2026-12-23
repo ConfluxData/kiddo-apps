@@ -66,7 +66,8 @@ inline std::string generate(const std::string &path, const std::string &system,
             throw std::runtime_error("Unsupported or oversized model prompt.");
         }
         // Hard non-thinking switch for Qwen3: do not spend the story budget on reasoning.
-        if (qwen3) {
+        // Instruct-2507 is already non-thinking; only hybrid templates need this.
+        if (qwen3 && std::string(tmpl).find("<think>") != std::string::npos) {
             const std::string prefix = "<think>\n\n</think>\n\n";
             if (size + prefix.size() >= formatted.size()) throw std::runtime_error("Oversized model prompt.");
             std::copy(prefix.begin(), prefix.end(), formatted.begin() + size);

@@ -28,7 +28,8 @@ android {
 
     buildTypes {
         debug {
-            applicationIdSuffix = ".debug"
+            // Start the stable signing lineage alongside historical .debug installs.
+            // Do not require uninstalling their app-private libraries to test a fix.
             versionNameSuffix = "-debug"
         }
     }

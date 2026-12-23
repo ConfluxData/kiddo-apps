@@ -37,11 +37,11 @@ Use your developer/parent Google account in [Google Cloud Console](https://conso
 3. Set the development audience to **External / Testing**, and add the Google account you will use on the phone as a test user. A restricted Workspace project may require its administrator.
 4. In Data Access, allow only `https://www.googleapis.com/auth/drive.appdata`. This is hidden storage for this app, not access to all Drive files.
 5. In **Clients → Create client → Android**, register:
-   - Package: `com.confluxdata.storyshelf.debug`.
+   - Package for v0.13 **StoryShelf Next**: `com.confluxdata.storyshelf`.
    - SHA-1: the stable CI certificate fingerprint from step 1.
    - Client name: StoryShelf Android test.
 6. Save the project/client configuration. No client secret, service-account key or Google API key belongs in this APK or repository. This native-only access-token flow does not request a server authorization code and does not need a backend/web client ID.
-7. Future release package `com.confluxdata.storyshelf` or a different signing certificate needs its own matching Android client registration.
+7. Historical v0.12 `com.confluxdata.storyshelf.debug` and its old ephemeral certificate need a separate matching Android client if you want to connect that old app. The v0.13 test build deliberately uses `com.confluxdata.storyshelf` and the label **StoryShelf Next** to install alongside it without deleting wanted local stories. Their libraries are separate; no automatic transfer is claimed. Any different package/certificate needs its own registration.
 
 Primary references: [Android authorization setup](https://developer.android.com/identity/authorization), [Android OAuth credentials](https://developers.google.com/workspace/guides/create-credentials#android), [Drive app-data scope](https://developers.google.com/workspace/drive/api/guides/appdata).
 

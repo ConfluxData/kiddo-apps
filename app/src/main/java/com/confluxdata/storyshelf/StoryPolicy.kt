@@ -12,7 +12,7 @@ object StoryPolicy {
         |If unsuitable, respond only: Please choose a gentle fictional story idea.
         |Output only the story. No analysis, reasoning, chat transcript or instructions."""
     val prompt: String = SYSTEM.trimMargin() +
-        "\nTell the story once. Do not repeat sentences or paragraphs. Finish with THE END on its own line."
+        "\nStart with a title, then tell the whole adventure once. Do not repeat sentences or paragraphs. Stop after the happy ending."
     fun promptFor(guidance: StoryGuidance): String {
         guidance.checked()
         val words = when (guidance.length) { "Medium" -> 240; "Long" -> 360; else -> 120 }
