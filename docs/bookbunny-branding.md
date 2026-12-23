@@ -26,6 +26,12 @@ Create one original BookBunny app mascot mark, as a square transparent PNG with 
 
 ## Validation
 
-Static XML/resource/label checks pass. The 984,626-byte RGBA asset's SHA256 is `31e11f82d95f4f34e14de5a6f8f4b05e41425bacd6ea18a3975800ff896ef0d8`; actual alpha decoding confirms 761,317 fully transparent pixels and a 32.323 dp maximum opaque-art radius after the inset, within the 33 dp safe circle. GitHub Actions build/unit/native/lint/signing/APK evidence pending.
+Static XML/resource/label checks pass. The 984,626-byte RGBA asset's SHA256 is `31e11f82d95f4f34e14de5a6f8f4b05e41425bacd6ea18a3975800ff896ef0d8`; actual alpha decoding confirms 761,317 fully transparent pixels and a 32.323 dp maximum opaque-art radius after the inset, within the 33 dp safe circle.
+
+Source **`93ca4a704d971a2218560a6129150d730722045b`** / [CI 51392184105](https://github.com/ConfluxData/kiddo-apps/actions/runs/51392184105): **SUCCESS**, 2026-12-23, job 4m30s. Android build, 92 JVM tests (zero failed/ignored), 10 native guard cases, lint (zero errors/33 warnings) and effective O3 checks passed. Real model/translation experiments were not rerun for this branding-only update.
+
+[Download artifact storyshelf-debug-33](https://github.com/ConfluxData/kiddo-apps/actions/runs/51392184105/artifacts/17686249364), three-day retention. APK **66,850,530 bytes**, SHA256 **`635e4530e97c366b4223312f7051928e18284fa4403257c5c61218f92016b33f`**. Downloaded SHA/ZIP CRC/three ARM64 libraries/16 KB ELF and stored-library ZIP alignment/six O3 records verified. Compiled aapt metadata confirms **BookBunny**, package `com.confluxdata.storyshelf`, versionCode 14/versionName 0.14-debug, min/target 36. Color/themed launcher resources and mascot are packaged. Public certificate SHA-1 **`EE:20:7C:AB:85:39:8A:8E:52:16:76:B8:1D:7E:7C:5E:35:75:41:F5`** matches v0.13; no model weights/audio/private key bundled.
+
+Local phone-ready copy: `output/apk/bookbunny-v0.14-run-51392184105/bookbunny-debug.apk` (same bytes as the artifact's legacy-named storyshelf-debug.apk).
 
 No local Android SDK/Gradle/NDK/CMake/emulator or Android build/test was used. Actual phone launcher/themed icon, header at large font sizes, update/data retention, narration label and Drive consent/reconnect checks remain **NOT RUN** until performed. Existing functional phone feedback applies to the prior version, not a completed rebrand check.
