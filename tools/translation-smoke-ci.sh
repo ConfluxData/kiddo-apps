@@ -31,7 +31,16 @@ if [[ "$booted" != true ]]; then cat "$RUNNER_TEMP/emulator.log"; exit 1; fi
 "$adb" shell input keyevent 82
 "$adb" push "$model" /data/local/tmp/storyshelf-test-model.gguf
 result=0
-./gradlew --no-daemon --console=plain -PciTranslationCheck=true connectedDebugAndroidTest || result=$?
+./gradlew --no-daemon --console=plain -PciTranslationCheck=true \
+  -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true connectedDebugAndroidTest || result=$?
 mkdir -p translation-evidence
-"$adb" exec-out run-as com.confluxdata.storyshelf cat files/translation-smoke.json > translation-evidence/translation-smoke.json || true
+"$adb" exec-out run-as com.confluxdata.storyshelf cat files/translation-smoke.json > translation-evidence/translation-smoke.json
+python3 - <<'PY'
+import json
+from pathlib import Path
+data = json.loads(Path('translation-evidence/translation-smoke.json').read_text())
+assert data['offline'] is True and len(data['stories']) == 2, 'Missing real offline generation evidence'
+assert all(story['story'] and story['englishDraftTokens'] > 0 for story in data['stories'])
+print('Verified offline story evidence: two saved/reloaded Marathi stories')
+PY
 exit "$result"
