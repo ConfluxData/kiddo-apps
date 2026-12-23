@@ -1,10 +1,12 @@
-# Google Drive setup — v0.12
+# Google Drive setup
 
 The APK implements consented Drive app-data snapshots, automatic foreground saves, manual Save to Drive, backup preview/reload and local Undo last reload. It still needs a Google Cloud project/Android OAuth registration before an actual account can connect. No project was supplied earlier; no Google account access is claimed by CI. [Behavior and limits](marathi-drive.md).
 
 ## 1. Establish stable CI signing
 
-Current GitHub credentials return HTTP 403 for repository secrets. Grant your own GitHub CLI credential **Secrets: read/write** for this repository, or configure the secrets through repository Settings → Secrets and variables → Actions. Do not paste any private key/password/token into chat.
+**2026-12-23: stable CI signing is now configured with explicit user approval.** The already-authenticated repository-owner account supplied the two signing secrets through the prepared helper; a private backup is at `~/.local/share/storyshelf-signing`. Keep its contents private and outside Git. Preserve this key for future builds; do not generate a replacement. Current stable public fingerprint will be recorded after the successful signed CI build. Google Cloud registration is still required.
+
+The earlier active GitHub credential was read-only and returned HTTP 403; the alternate existing account has repo admin/secrets access. The instructions below describe first-time setup for another environment. Do not paste any private key/password/token into chat.
 
 If you already have a signing key, preserve it rather than creating a replacement. Configure these two repository secrets together:
 
@@ -18,7 +20,7 @@ python3 tools/configure-ci-signing.py --backup-dir "$HOME/.local/share/storyshel
 gh workflow run android.yml --repo ConfluxData/kiddo-apps
 ```
 
-Keep the key/password backup private and outside Git. The helper is not executed in this session because secrets access is denied. It does not print secret values. All Android compilation/signing and public certificate inspection occur on CI.
+Keep the key/password backup private and outside Git. The helper completed on 2026-12-23 after explicit user approval; do not rerun it to rotate this key. It does not print secret values. All Android compilation/signing and public certificate inspection occur on CI.
 
 Download `signing-certificate.txt` from the **new successful CI APK artifact**. Copy the **Signer #1 certificate SHA-1 digest**. A fingerprint is public identity metadata, not a password. If secrets are absent the build uses an ephemeral test key; every rebuild then changes the OAuth registration fingerprint. Do not use that for a durable setup.
 

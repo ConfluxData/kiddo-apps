@@ -8,12 +8,14 @@ import java.io.File
 
 /** CI opt-in only: fixtures and results go to runner temp; weights are never artifacts. */
 class RealModelSmokeTest {
-    private data class Case(val name: String, val model: ModelKind, val language: StoryLanguage, val idea: String)
+    private data class Case(val name: String, val model: String, val language: StoryLanguage, val idea: String)
     private val cases = listOf(
-        Case("legacy-english", ModelKind.ENGLISH, StoryLanguage.ENGLISH, "A rabbit and a squirrel share a sunny garden"),
-        Case("new-english", ModelKind.MULTILINGUAL, StoryLanguage.ENGLISH, "A rabbit and a squirrel share a sunny garden"),
-        Case("marathi-english-idea", ModelKind.MULTILINGUAL, StoryLanguage.MARATHI, "A rabbit and a squirrel share a sunny garden"),
-        Case("marathi-native-idea", ModelKind.MULTILINGUAL, StoryLanguage.MARATHI, "एक ससा आणि खार मिळून बागेत झाड लावतात"),
+        Case("legacy-english", "ENGLISH", StoryLanguage.ENGLISH, "A small dragon and a squirrel learn to share a moonlit garden"),
+        Case("new-english", "MULTILINGUAL", StoryLanguage.ENGLISH, "A rabbit and a squirrel share a sunny garden"),
+        Case("marathi-english-idea", "MULTILINGUAL", StoryLanguage.MARATHI, "A rabbit and a squirrel share a sunny garden"),
+        Case("marathi-native-idea", "MULTILINGUAL", StoryLanguage.MARATHI, "एक ससा आणि खार मिळून बागेत झाड लावतात"),
+        Case("candidate-english-idea", "CANDIDATE_17", StoryLanguage.MARATHI, "A rabbit and a squirrel share a sunny garden"),
+        Case("candidate-native-idea", "CANDIDATE_17", StoryLanguage.MARATHI, "एक ससा आणि खार मिळून बागेत झाड लावतात"),
     )
     @Test fun realModelFixturesAndPublication() {
         val phase = System.getenv("STORYSHELF_SMOKE_PHASE") ?: return
@@ -24,28 +26,36 @@ class RealModelSmokeTest {
             val models = JSONObject()
             ModelKind.entries.forEach { model -> models.put(model.name, JSONObject()
                 .put("url", model.url).put("bytes", model.bytes).put("sha256", model.sha256)) }
+            models.put("CANDIDATE_17", JSONObject()
+                .put("url", "https://huggingface.co/unsloth/Qwen3-1.7B-GGUF/resolve/d7f544eead698dbd1f15126ef60b45a1e1933222/Qwen3-1.7B-Q4_K_M.gguf?download=true")
+                .put("bytes", 1107409472L).put("sha256", "b139949c5bd74937ad8ed8c8cf3d9ffb1e99c866c823204dc42c0d91fa181897"))
             File(root, "models.json").writeText(models.toString(2))
             File(root, "cases.json").writeText(JSONArray(cases.map { JSONObject()
-                .put("name", it.name).put("model", it.model.name) }).toString(2))
+                .put("name", it.name).put("model", it.model) }).toString(2))
             cases.forEach { case ->
                 val guidance = StoryGuidance(profile.id, 6, 8, case.language)
                 assertNull(StoryPolicy.validateIdea(case.idea))
                 File(root, "${case.name}.system.txt").writeText(StoryPolicy.promptFor(guidance))
-                File(root, "${case.name}.idea.txt").writeText(case.idea)
+                File(root, "${case.name}.idea.txt").writeText(StoryPolicy.ideaFor(case.idea, guidance))
             }
         } else {
             assertEquals("verify", phase)
+            val issues = mutableListOf<String>()
             cases.forEach { case ->
                 val result = File(root, "${case.name}.result").readBytes()
                 assertTrue("${case.name}: missing completion flag", result.isNotEmpty() && result[0] == 0.toByte())
                 val text = result.copyOfRange(1, result.size).toString(Charsets.UTF_8).trim()
                 File(root, "${case.name}.story.txt").writeText(text)
-                val issue = PublicationPolicy.issue("Story", text, StorySource.GENERATED, true, profile, case.language)
-                assertNull("${case.name}: $issue", issue)
-                val library = FamilyLibrary(profiles = listOf(profile)).publish(profile.id, "Story", text, case.language, StorySource.GENERATED)
-                assertTrue(library.shelf(profile.id).single().approved)
+                val title = text.lineSequence().firstOrNull { it.isNotBlank() }?.trim()?.removePrefix("#")?.trim()?.take(100) ?: "Story"
+                val issue = PublicationPolicy.issue(title, text, StorySource.GENERATED, true, profile, case.language)
+                if (issue != null) issues += "${case.name}: $issue"
+                else {
+                    val library = FamilyLibrary(profiles = listOf(profile)).publish(profile.id, title, text, case.language, StorySource.GENERATED)
+                    assertTrue(library.shelf(profile.id).single().approved)
+                }
             }
-            File(root, "publication.txt").writeText("PASS: four real completions checked by PublicationPolicy and published to a fictional library. CI CPU only; phone latency and language quality need human review.\n")
+            File(root, "publication.txt").writeText(if (issues.isEmpty()) "PASS: ${cases.size} real completions checked by PublicationPolicy and fictional bookshelf publication. CI CPU only; phone quality/latency need review.\n" else issues.joinToString("\n"))
+            assertTrue(issues.joinToString("\n"), issues.isEmpty())
         }
     }
 }

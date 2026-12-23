@@ -42,7 +42,7 @@ class LocalStoryGenerator(private val models: ModelStore) : StoryGenerator {
         val result = NativeStory.generate(
             models.file.absolutePath.toByteArray(Charsets.UTF_8),
             StoryPolicy.promptFor(guidance).toByteArray(Charsets.UTF_8),
-            idea.trim().toByteArray(Charsets.UTF_8), maxTokens,
+            StoryPolicy.ideaFor(idea, guidance).toByteArray(Charsets.UTF_8), maxTokens,
         )
         currentCoroutineContext().ensureActive()
         check(result.isNotEmpty()) { "The model returned no story." }

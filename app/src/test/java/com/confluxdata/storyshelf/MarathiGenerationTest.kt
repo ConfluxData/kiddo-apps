@@ -9,9 +9,10 @@ class MarathiGenerationTest {
     @Test fun marathiPromptUsesSelectedLanguageAgeAndSharedEndingMarker() {
         val guidance = StoryGuidance(profile.id, 6, 8, StoryLanguage.MARATHI)
         val prompt = StoryPolicy.promptFor(guidance)
-        assertTrue(prompt.contains("Marathi stories in Devanagari"))
+        assertTrue(prompt.contains("साधी, नैसर्गिक मराठी"))
         assertFalse(prompt.contains("gentle English stories"))
-        assertTrue(prompt.contains("aged 6 to 8")); assertTrue(prompt.contains("THE END"))
+        assertTrue(prompt.contains("6 ते 8")); assertTrue(prompt.contains("THE END"))
+        assertTrue(StoryPolicy.ideaFor("A friendly fox", guidance).endsWith("फक्त मराठीत गोष्ट लिही."))
         assertTrue(StoryLanguage.MARATHI.localGenerationAvailable)
         assertFalse(StoryLanguage.HINDI.localGenerationAvailable)
     }

@@ -1,6 +1,6 @@
 # Marathi generation and Drive login investigation — v0.13
 
-Reported on 2026-12-23: Marathi generation errors and Drive login failure on v0.12. Exact phone error text has been requested; no precise device root cause is assumed.
+Reported on 2026-12-23: Marathi generation errors and Drive login failure on v0.12. User confirms Marathi error **Text doesn't match the selected language's script**: the output language screen rejected a different-script result. Drive displayed **Google Drive wasn't connected. Your local library is unchanged**: the old generic authorization-result/cancellation branch, not proof the user cancelled or a specific Google error code.
 
 ## Marathi model and runtime
 
@@ -18,10 +18,12 @@ The previous build discarded Google status codes and often reduced errors to a g
 
 Code 10 is Google `DEVELOPER_ERROR` (misconfigured app), not a network retry condition. Other/unknown codes remain visible without asserting a cause. [Google status reference](https://developers.google.com/android/reference/com/google/android/gms/common/api/CommonStatusCodes).
 
-Actual Drive login still requires [Google Cloud Drive API, consent/test users and Android OAuth registration](google-drive-setup.md). No project or registered client has been supplied. Current active CLI account has read-only repo access; another already-authenticated account has admin/secrets access. Automatic approval review rejected generating/storing a new signing key and changing repository secrets without explicit user authorization. A specific approval request is pending; the prepared helper has not run. No secret or key was created by the rejected operation.
+Actual Drive login still requires [Google Cloud Drive API, consent/test users and Android OAuth registration](google-drive-setup.md). No project or registered client has been supplied. Current active CLI account has read-only repo access; another already-authenticated account has admin/secrets access. Automatic approval review initially rejected key creation/secrets writes without explicit credential-change authorization. User subsequently explicitly approved; `tools/configure-ci-signing.py` completed with a private backup at `~/.local/share/storyshelf-signing` and both Actions signing secrets configured. No private contents are printed, committed or placed in artifacts. The old test APK key cannot be recovered by creating this key. Browser-control service failed; Cloud registration was not performed.
 
 Local library/Drive backup/restore/undo behavior is unchanged. Real Google login/save/reload and physical-phone generation remain **NOT RUN** until actually performed. Never uninstall wanted stories to bypass a signing mismatch.
 
 ## Validation evidence
 
-CI build and real model results pending. No local Android SDK, Gradle, NDK, CMake or host-model build is run.
+First [CI 51286023296](https://github.com/ConfluxData/kiddo-apps/actions/runs/51286023296), source `dfc6db278395b189c19fa3256394f7e1090884f1`: Android build/lint and all real native completions ran, but publication failed; **no APK was uploaded**. Fictional outputs show legacy English returned only an ending marker, new 0.6B English was readable, 0.6B Marathi with an English idea returned English, and native-idea Marathi was poor. Do not treat native completion as language validation. Next trial uses predominantly Marathi instructions/user framing, the previously working dragon idea for legacy English, aggregate publication diagnostics, and an additional CI-only Qwen3 1.7B candidate (1,107,409,472 bytes). Publication checks are unchanged. Human language-quality review remains required.
+
+No local Android SDK, Gradle, NDK, CMake or host-model build is run.
