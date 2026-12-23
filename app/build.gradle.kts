@@ -14,8 +14,8 @@ android {
         applicationId = "com.confluxdata.storyshelf"
         minSdk = 36
         targetSdk = 36
-        versionCode = 12
-        versionName = "0.12"
+        versionCode = 13
+        versionName = "0.13"
         ndk {
             abiFilters += "arm64-v8a"
         }
@@ -76,4 +76,9 @@ dependencies {
     implementation("com.google.android.gms:play-services-auth:22.0.0")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20260814")
+}
+
+tasks.withType<Test>().configureEach {
+    // Re-run the publication phase after native inference, using the same built classes.
+    outputs.upToDateWhen { System.getenv("STORYSHELF_SMOKE_PHASE").isNullOrBlank() }
 }

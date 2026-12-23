@@ -64,17 +64,27 @@ class MainActivity : ComponentActivity() {
 
 @Composable internal fun ModelSettings(
     busy: Boolean, modelReady: Boolean, folderLabel: String?, selectedSize: TokenSize,
+    modelKind: ModelKind, modelChanged: (ModelKind) -> Unit,
     chooseFolder: () -> Unit, pick: () -> Unit, download: () -> Unit,
     check: () -> Unit, sizeChanged: (TokenSize) -> Unit,
 ) {
     Section("Model files") {
-        Text(ModelSpec.NAME, style = MaterialTheme.typography.bodyMedium)
+        ModelKind.entries.forEach { kind ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                RadioButton(selected = modelKind == kind, onClick = { modelChanged(kind) }, enabled = !busy)
+                Column(Modifier.padding(start = 8.dp)) {
+                    Text(kind.label, style = MaterialTheme.typography.bodyMedium)
+                    Text("${kind.megabytes} MB", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+        Text("Marathi needs the English & Marathi model. Switching keeps both files. Downloads start only when you tap Download. Marathi quality is experimental.", style = MaterialTheme.typography.bodySmall)
         Text("Folder: ${folderLabel ?: "not selected"}", style = MaterialTheme.typography.titleSmall)
         Text("Choose or create Documents/StoryShelfModels on this phone. The saved file stays there after uninstall; select the same folder again after reinstalling.",
             style = MaterialTheme.typography.bodyMedium)
         Button(onClick = chooseFolder, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Choose model folder") }
         if (!modelReady) Button(onClick = download, enabled = !busy && folderLabel != null,
-            modifier = Modifier.fillMaxWidth()) { Text("Download model · 491 MB") }
+            modifier = Modifier.fillMaxWidth()) { Text("Download model · ${modelKind.megabytes} MB") }
         OutlinedButton(onClick = pick, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Pick existing model") }
         TextButton(onClick = check, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Check saved model") }
         Text("Leave about 1.2 GB free for the reusable file and its working copy. Downloads start only when you tap. Qwen / Hugging Face · Apache 2.0.",

@@ -39,9 +39,10 @@ import androidx.compose.ui.unit.sp
     val authorization = remember(activity) { activity?.let { Identity.getAuthorizationClient(it) } }
     val googlePermission = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
         val data = result.data
-        if (result.resultCode != Activity.RESULT_OK || data == null || authorization == null) drive.authorizationFailed(cancelled = true)
-        else runCatching { authorization.getAuthorizationResultFromIntent(data) }.onSuccess(drive::authorized)
-            .onFailure { drive.authorizationFailed(needsSetup = it is ApiException && it.statusCode in listOf(10, 12500)) }
+        if (data == null || authorization == null) drive.authorizationFailed(cancelled = true)
+        else runCatching { authorization.getAuthorizationResultFromIntent(data) }.onSuccess {
+            if (result.resultCode == Activity.RESULT_OK) drive.authorized(it) else drive.authorizationFailed(cancelled = true)
+        }.onFailure { drive.authorizationFailed(code = (it as? ApiException)?.statusCode) }
     }
     val connectDrive: (Boolean) -> Unit = { interactive ->
         if (authorization == null) drive.authorizationFailed()
@@ -50,10 +51,11 @@ import androidx.compose.ui.unit.sp
             .addOnSuccessListener { result ->
                 if (result.hasResolution()) {
                     val intent = result.pendingIntent
-                    if (interactive && intent != null) googlePermission.launch(IntentSenderRequest.Builder(intent.intentSender).build())
+                    if (interactive && intent != null) runCatching { googlePermission.launch(IntentSenderRequest.Builder(intent.intentSender).build()) }
+                        .onFailure { drive.authorizationFailed(code = (it as? ApiException)?.statusCode) }
                     else drive.authorizationFailed()
                 } else drive.authorized(result)
-            }.addOnFailureListener { drive.authorizationFailed(needsSetup = it is ApiException && it.statusCode in listOf(10, 12500)) }
+            }.addOnFailureListener { drive.authorizationFailed(code = (it as? ApiException)?.statusCode) }
     }
     LaunchedEffect(Unit) { drive.attach(family); if (cloud.enabled && !cloud.connected && !cloud.busy) connectDrive(false) }
     LaunchedEffect(state.library, state.ready, state.saving, engine.tokenSize, cloud.connected) {
@@ -245,12 +247,15 @@ import androidx.compose.ui.unit.sp
                                 ChoiceField("Story length", length, listOf("Short", "Medium", "Long"), !engine.busy) { length = it }
                                 Text("Longer stories may take more time. Your maximum output budget is ${engine.tokenSize.label}.", style = MaterialTheme.typography.bodySmall)
                                 if (selected.ageFrom == null) OutlinedButton(onClick = { editProfile = selected.id; profileEditor = true }, enabled = !engine.busy) { Text("Add this profile's age range") }
-                                if (!engine.modelReady) OutlinedButton(onClick = { section = "settings"; page = "models" }) { Text("Set up Free story model") }
+                                val modelSupportsLanguage = engine.modelKind.supports(StoryLanguage.fromTag(languageTag))
+                                if (!engine.modelReady || !modelSupportsLanguage) OutlinedButton(onClick = { section = "settings"; page = "models" }) {
+                                    Text(if (!modelSupportsLanguage) "Set up Marathi model · 397 MB" else "Set up Free story model")
+                                }
                                 Button(onClick = {
                                     savedDraftId = null; family.clearError()
                                     lab.generate(StoryGuidance(selected.id, selected.ageFrom ?: 0, selected.ageTo ?: 0,
                                         StoryLanguage.fromTag(languageTag), mood, length))
-                                }, enabled = !busy && engine.modelReady && selected.ageFrom != null, modifier = Modifier.fillMaxWidth()) { Text("Generate story") }
+                                }, enabled = !busy && engine.modelReady && modelSupportsLanguage && selected.ageFrom != null, modifier = Modifier.fillMaxWidth()) { Text("Generate story") }
                                 StatusContent(engine, lab::cancel)
                                 engine.draft?.let { draft ->
                                     if (draft.complete) OutlinedButton(onClick = { family.saveGenerated(draft) { id -> saved(id); lab.clearDraft() } }, enabled = !state.saving) { Text("Retry saving story") }
@@ -291,6 +296,7 @@ import androidx.compose.ui.unit.sp
                     page == "models" -> {
                         Heading("Free story model", "Set up once, then create offline")
                         ModelSettings(engine.busy, engine.modelReady, engine.folderLabel, engine.tokenSize,
+                            engine.modelKind, lab::changeModel,
                             { folderPicker.launch(null) }, { picker.launch(arrayOf("*/*")) }, lab::downloadModel, lab::checkSavedModel, lab::changeTokenSize)
                         StatusContent(engine, lab::cancel)
                     }

@@ -12,6 +12,20 @@ import java.net.URI
 import java.security.MessageDigest
 
 class ModelSetupTest {
+    @Test fun modelSelectionPreservesLegacyAndRequiresMultilingualForMarathi() {
+        assertEquals(ModelKind.ENGLISH, ModelKind.fromSaved(null))
+        assertEquals(ModelKind.ENGLISH, ModelKind.fromSaved("unknown"))
+        assertEquals(ModelSpec.BYTES, ModelKind.ENGLISH.bytes)
+        assertEquals(ModelSpec.SHA256, ModelKind.ENGLISH.sha256)
+        assertEquals(ModelSpec.FILE_NAME, ModelKind.ENGLISH.fileName)
+        assertNotEquals(ModelKind.ENGLISH.cacheName, ModelKind.MULTILINGUAL.cacheName)
+        assertNotEquals(ModelKind.ENGLISH.fileName, ModelKind.MULTILINGUAL.fileName)
+        assertFalse(ModelKind.ENGLISH.supports(StoryLanguage.MARATHI))
+        assertTrue(ModelKind.MULTILINGUAL.supports(StoryLanguage.MARATHI))
+        assertTrue(ModelKind.MULTILINGUAL.supports(StoryLanguage.ENGLISH))
+        assertFalse(ModelKind.MULTILINGUAL.supports(StoryLanguage.HINDI))
+        assertTrue(ModelKind.entries.all { ModelDownloadPolicy.allows(URI(it.url)) })
+    }
     @get:Rule val folder = TemporaryFolder()
     private val contents = "a complete verified model fixture".toByteArray()
     private fun hash(bytes: ByteArray) = MessageDigest.getInstance("SHA-256")

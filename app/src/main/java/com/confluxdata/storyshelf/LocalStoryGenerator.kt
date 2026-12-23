@@ -36,6 +36,7 @@ class LocalStoryGenerator(private val models: ModelStore) : StoryGenerator {
         require(TokenSize.isAllowed(maxTokens)) { "Choose a token size from Settings." }
         require(StoryPolicy.validateIdea(idea) == null) { "Invalid story idea." }
         check(models.isReady()) { "Import the verified story model first." }
+        check(models.kind.supports(guidance.language)) { "Choose the English & Marathi model in Settings for Marathi generation." }
         currentCoroutineContext().ensureActive()
         val started = SystemClock.elapsedRealtime()
         val result = NativeStory.generate(

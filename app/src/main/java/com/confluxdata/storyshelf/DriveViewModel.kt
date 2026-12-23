@@ -42,13 +42,11 @@ class DriveViewModel(application: Application) : AndroidViewModel(application) {
         mutable.value = mutable.value.copy(connected = false, busy = true, preview = null, backups = emptyList(), error = null, status = "Waiting for Google permission…")
         return true
     }
-    fun authorizationFailed(cancelled: Boolean = false, needsSetup: Boolean = false) {
+    fun authorizationFailed(cancelled: Boolean = false, code: Int? = null) {
         token = null
         mutable.value = mutable.value.copy(connected = false, busy = false,
             status = "Local storage is active. Drive changes are pending.",
-            error = when { cancelled -> "Google Drive wasn't connected. Your local library is unchanged."
-                needsSetup -> "Google Drive needs its one-time setup: enable Drive API and register this app's package/signing certificate in Google Cloud."
-                else -> "Reconnect Google Drive to grant access. Google Play services and the app's OAuth setup must be available." })
+            error = DriveAuthorization.message(code, cancelled))
     }
     fun authorized(result: AuthorizationResult) {
         val access = result.accessToken

@@ -17,6 +17,7 @@ import kotlinx.coroutines.isActive
 data class StoryLabState(
     val idea: String = "A small dragon and a squirrel learn to share a moonlit garden",
     val modelReady: Boolean = false,
+    val modelKind: ModelKind = ModelKind.ENGLISH,
     val busy: Boolean = false,
     val status: String = "Download the story model once to begin.",
     val downloadPercent: Int? = null,
@@ -32,7 +33,7 @@ class StoryLabViewModel(application: Application) : AndroidViewModel(application
     private val models = ModelStore(application)
     private val generator: StoryGenerator = LocalStoryGenerator(models)
     private val mutableState = MutableStateFlow(StoryLabState(
-        busy = true, folderLabel = models.folderLabel(), tokenSize = models.tokenSize(),
+        busy = true, modelKind = models.kind, folderLabel = models.folderLabel(), tokenSize = models.tokenSize(),
         status = "Checking saved model files…",
     ))
     val state = mutableState.asStateFlow()
@@ -49,6 +50,13 @@ class StoryLabViewModel(application: Application) : AndroidViewModel(application
         if (mutableState.value.busy) return
         models.saveTokenSize(size)
         mutableState.value = mutableState.value.copy(tokenSize = size)
+    }
+
+    fun changeModel(kind: ModelKind) {
+        if (mutableState.value.busy || models.kind == kind) return
+        models.selectKind(kind)
+        mutableState.value = mutableState.value.copy(modelKind = kind, modelReady = false, draft = null)
+        checkSavedModel()
     }
 
     fun checkSavedModel() {
@@ -97,7 +105,7 @@ class StoryLabViewModel(application: Application) : AndroidViewModel(application
         }
         mutableState.value = mutableState.value.copy(
             busy = true, draft = null, downloadPercent = 0,
-            status = "Downloading model (491 MB)… Keep the app open. Cancel anytime.",
+            status = "Downloading model (${models.kind.megabytes} MB)… Keep the app open. Cancel anytime.",
         )
         job = viewModelScope.launch {
             try {
@@ -105,7 +113,7 @@ class StoryLabViewModel(application: Application) : AndroidViewModel(application
                     withContext(Dispatchers.Main.immediate) {
                         mutableState.value = mutableState.value.copy(
                             downloadPercent = percent,
-                            status = if (percent == 100) "Verifying and saving reusable model copy…" else "Downloading model: $percent% of 491 MB",
+                            status = if (percent == 100) "Verifying and saving reusable model copy…" else "Downloading model: $percent% of ${models.kind.megabytes} MB",
                         )
                     }
                 }
@@ -127,7 +135,7 @@ class StoryLabViewModel(application: Application) : AndroidViewModel(application
 
     fun importModel(uri: android.net.Uri) {
         if (mutableState.value.busy) return
-        mutableState.value = mutableState.value.copy(busy = true, draft = null, status = "Importing and verifying model (491 MB)…")
+        mutableState.value = mutableState.value.copy(busy = true, draft = null, status = "Importing and verifying model (${models.kind.megabytes} MB)…")
         job = viewModelScope.launch {
             try {
                 models.importModel(uri)
@@ -145,6 +153,11 @@ class StoryLabViewModel(application: Application) : AndroidViewModel(application
     fun generate(guidance: StoryGuidance) {
         val current = mutableState.value
         if (current.busy || !current.modelReady) return
+        if (!models.kind.supports(guidance.language)) {
+            mutableState.value = current.copy(draft = null,
+                status = "For Marathi, choose English & Marathi in Settings → Free story model, then download its model. Your English model is kept.")
+            return
+        }
         val issue = runCatching { guidance.checked() }.exceptionOrNull()?.message ?: StoryPolicy.validateIdea(current.idea)
         if (issue != null) { mutableState.value = current.copy(status = issue, draft = null); return }
         try {

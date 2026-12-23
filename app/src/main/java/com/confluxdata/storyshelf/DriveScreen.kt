@@ -3,9 +3,12 @@ package com.confluxdata.storyshelf
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 
 @Composable internal fun DriveScreen(state: DriveState, family: FamilyState, hasUndo: Boolean,
@@ -18,6 +21,14 @@ import androidx.compose.ui.unit.dp
         Text("After connecting, changes save automatically while the app is running. Offline changes stay here until a successful save. Model files, audio and credentials stay on this device.", style = MaterialTheme.typography.bodySmall)
         Text(state.status)
         state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        var setupDetails by rememberSaveable { mutableStateOf(false) }
+        TextButton(onClick = { setupDetails = !setupDetails }) { Text(if (setupDetails) "Hide connection setup" else "Connection setup & app identity") }
+        if (setupDetails) {
+            val context = LocalContext.current
+            val identity = remember(context) { driveAppIdentity(context) }
+            Text("Drive needs a one-time Google Cloud setup by the app developer. Enable Drive API, configure the consent screen/test users and register this APK's identity as an Android OAuth client. A new test APK may have a different certificate.", style = MaterialTheme.typography.bodySmall)
+            SelectionContainer { Text(identity, style = MaterialTheme.typography.bodySmall) }
+        }
         if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (!state.connected) Button(onClick = connect, enabled = !blocked && !state.busy, modifier = Modifier.fillMaxWidth()) {
             Text(if (state.enabled) "Reconnect Google Drive" else "Connect Google Drive")

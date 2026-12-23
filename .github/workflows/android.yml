@@ -5,6 +5,12 @@ on:
     branches: [main, master]
   pull_request:
   workflow_dispatch:
+    inputs:
+      model_smoke:
+        description: 'Run real English/Marathi inference with verified model downloads on CI'
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -51,7 +57,7 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           repository: ggml-org/llama.cpp
-          ref: 74d4f5b041ad837153b0e90fc864b8290e01d8d5 # b5046
+          ref: eaea3253244dc4bbe07f6cd81325847ccc6cf93e # b5214, includes Qwen3
           path: third_party/llama.cpp
           persist-credentials: false
 
@@ -79,7 +85,33 @@ jobs:
       - name: Build and lint
         env:
           STORYSHELF_KEYSTORE_PASSWORD: ${{ secrets.STORYSHELF_KEYSTORE_PASSWORD }}
+          STORYSHELF_SMOKE_PHASE: ${{ inputs.model_smoke && 'prepare' || '' }}
+          STORYSHELF_SMOKE_DIR: ${{ runner.temp }}/model-smoke
         run: ./gradlew --no-daemon --console=plain assembleDebug testDebugUnitTest lintDebug
+
+      - name: Run real inference through shared app engine
+        if: inputs.model_smoke
+        run: bash tools/model-smoke-ci.sh
+
+      - name: Validate real generated stories with publication policy
+        if: inputs.model_smoke
+        env:
+          STORYSHELF_SMOKE_PHASE: verify
+          STORYSHELF_SMOKE_DIR: ${{ runner.temp }}/model-smoke
+          STORYSHELF_KEYSTORE_PASSWORD: ${{ secrets.STORYSHELF_KEYSTORE_PASSWORD }}
+        run: ./gradlew --no-daemon --console=plain testDebugUnitTest
+
+      - name: Upload real model validation evidence
+        if: always() && inputs.model_smoke
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: model-smoke-${{ github.run_number }}
+          path: |
+            ${{ runner.temp }}/model-smoke/*.txt
+            ${{ runner.temp }}/model-smoke/*.json
+            ${{ runner.temp }}/model-smoke/*.result
+          if-no-files-found: ignore
+          retention-days: 3
 
       - name: Prepare APK download
         run: |
