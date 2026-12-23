@@ -56,6 +56,7 @@ inline std::string generate(const std::string &path, const std::string &system,
         char architecture[64] = {};
         llama_model_meta_val_str(model.get(), "general.architecture", architecture, sizeof(architecture));
         const bool qwen3 = std::string(architecture) == "qwen3";
+        const bool qwen35 = std::string(architecture) == "qwen35";
         const llama_vocab *vocab = llama_model_get_vocab(model.get());
         const char *tmpl = llama_model_chat_template(model.get(), nullptr);
         if (!tmpl) throw std::runtime_error("The model has no supported chat template.");
@@ -67,7 +68,7 @@ inline std::string generate(const std::string &path, const std::string &system,
         }
         // Hard non-thinking switch for Qwen3: do not spend the story budget on reasoning.
         // Instruct-2507 is already non-thinking; only hybrid templates need this.
-        if (qwen3 && std::string(tmpl).find("<think>") != std::string::npos) {
+        if ((qwen3 || qwen35) && std::string(tmpl).find("<think>") != std::string::npos) {
             const std::string prefix = "<think>\n\n</think>\n\n";
             if (size + prefix.size() >= formatted.size()) throw std::runtime_error("Oversized model prompt.");
             std::copy(prefix.begin(), prefix.end(), formatted.begin() + size);
@@ -81,6 +82,7 @@ inline std::string generate(const std::string &path, const std::string &system,
         }
         auto cp = llama_context_default_params();
         cp.n_ctx = 4096;
+        cp.n_seq_max = 1;
         cp.n_batch = 1536;
         cp.n_ubatch = 128;
         cp.n_threads = cp.n_threads_batch = std::max(1u, std::min(4u, std::thread::hardware_concurrency()));
@@ -94,10 +96,11 @@ inline std::string generate(const std::string &path, const std::string &system,
         if (!sampler) throw std::runtime_error("Could not initialize generation.");
         // Apply before truncating the candidate distribution. sample() accepts each
         // chosen token once, so the penalty history is updated without double-accepting.
-        llama_sampler_chain_add(sampler.get(), llama_sampler_init_penalties(256, 1.12f, 0.05f, 0.0f));
-        llama_sampler_chain_add(sampler.get(), llama_sampler_init_top_k(qwen3 ? 20 : 40));
-        llama_sampler_chain_add(sampler.get(), llama_sampler_init_top_p(qwen3 ? 0.8f : 0.9f, 1));
-        llama_sampler_chain_add(sampler.get(), llama_sampler_init_temp(0.7f));
+        llama_sampler_chain_add(sampler.get(), llama_sampler_init_penalties(llama_vocab_n_tokens(vocab), 256,
+            qwen35 ? 1.0f : 1.12f, qwen35 ? 0.0f : 0.05f, qwen35 ? 2.0f : 0.0f));
+        llama_sampler_chain_add(sampler.get(), llama_sampler_init_top_k((qwen3 || qwen35) ? 20 : 40));
+        llama_sampler_chain_add(sampler.get(), llama_sampler_init_top_p(qwen35 ? 1.0f : (qwen3 ? 0.8f : 0.9f), 1));
+        llama_sampler_chain_add(sampler.get(), llama_sampler_init_temp(qwen35 ? 1.0f : 0.7f));
         llama_sampler_chain_add(sampler.get(), llama_sampler_init_dist(42));
         auto batch = llama_batch_get_one(tokens.data(), tokens.size());
         phase.store(2);
@@ -116,11 +119,12 @@ inline std::string generate(const std::string &path, const std::string &system,
             // allocating a 40K-token KV cache when a larger output ceiling is selected.
             if (position + batch.n_tokens > static_cast<int>(llama_n_ctx(context.get()))) {
                 const int discard = (position - count) / 2;
-                if (discard <= 0 || !llama_kv_self_can_shift(context.get()) ||
-                    !llama_kv_self_seq_rm(context.get(), 0, count, count + discard)) {
-                    throw std::runtime_error("The runtime could not extend the story context.");
+                auto memory = llama_get_memory(context.get());
+                if (discard <= 0 || !llama_memory_can_shift(memory) ||
+                    !llama_memory_seq_rm(memory, 0, count, count + discard)) {
+                    throw std::runtime_error("The story reached this model's context limit. Choose a shorter story.");
                 }
-                llama_kv_self_seq_add(context.get(), 0, count + discard, position, -discard);
+                llama_memory_seq_add(memory, 0, count + discard, position, -discard);
                 position -= discard;
             }
             const int decode_result = llama_decode(context.get(), batch);

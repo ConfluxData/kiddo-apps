@@ -4,7 +4,7 @@ The APK implements consented Drive app-data snapshots, automatic foreground save
 
 ## 1. Establish stable CI signing
 
-**2026-12-23: stable CI signing is now configured with explicit user approval.** The already-authenticated repository-owner account supplied the two signing secrets through the prepared helper; a private backup is at `~/.local/share/storyshelf-signing`. Keep its contents private and outside Git. Preserve this key for future builds; do not generate a replacement. Current stable public fingerprint will be recorded after the successful signed CI build. Google Cloud registration is still required.
+**2026-12-23: stable CI signing is now configured with explicit user approval.** The already-authenticated repository-owner account supplied the two signing secrets through the prepared helper; a private backup is at `~/.local/share/storyshelf-signing`. Keep its contents private and outside Git. Preserve this key for future builds; do not generate a replacement. The key's public certificate SHA-1 is **`EE:20:7C:AB:85:39:8A:8E:52:16:76:B8:1D:7E:7C:5E:35:75:41:F5`**, inspected using standard Java keytool (no local Android tooling). Compare this with the final signed CI APK certificate before claiming APK verification. Google Cloud registration is still required.
 
 The earlier active GitHub credential was read-only and returned HTTP 403; the alternate existing account has repo admin/secrets access. The instructions below describe first-time setup for another environment. Do not paste any private key/password/token into chat.
 

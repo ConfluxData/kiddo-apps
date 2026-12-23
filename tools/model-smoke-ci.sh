@@ -29,12 +29,20 @@ for key, spec in models.items():
             target.write(block)
     assert count == spec['bytes'] and digest.hexdigest() == spec['sha256'], 'Model verification failed'
 cases = json.loads((root / 'cases.json').read_text())
+failed = []
 for case in cases:
     name = case['name']
-    result = subprocess.run([executable, str(root / (case['model'] + '.gguf')),
-        str(root / (name + '.system.txt')), str(root / (name + '.idea.txt')),
-        str(root / (name + '.result'))], text=True, capture_output=True, timeout=200)
-    (root / (name + '.stats.txt')).write_text(result.stdout + result.stderr)
-    print(name, result.stdout.strip(), result.stderr.strip(), flush=True)
-    assert result.returncode == 0, f'{name} failed real generation'
+    try:
+        result = subprocess.run([executable, str(root / (case['model'] + '.gguf')),
+            str(root / (name + '.system.txt')), str(root / (name + '.idea.txt')),
+            str(root / (name + '.result'))], text=True, capture_output=True, timeout=200)
+        details = result.stdout + result.stderr
+        if result.returncode != 0:
+            failed.append(name)
+    except subprocess.TimeoutExpired:
+        details = 'Host test exceeded 200 seconds and was terminated.\n'
+        failed.append(name)
+    (root / (name + '.stats.txt')).write_text(details)
+    print(name, details.strip(), flush=True)
+assert not failed, 'Real generation failed: ' + ', '.join(failed)
 PY

@@ -27,7 +27,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - name: Check out source
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -62,7 +62,7 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           repository: ggml-org/llama.cpp
-          ref: eaea3253244dc4bbe07f6cd81325847ccc6cf93e # b5214, includes Qwen3
+          ref: 7b923e60af99239b876f33c192b736623ab573cf # v1.2.0, includes Qwen3.5
           path: third_party/llama.cpp
           persist-credentials: false
 
@@ -99,7 +99,7 @@ jobs:
         run: bash tools/model-smoke-ci.sh
 
       - name: Validate real generated stories with publication policy
-        if: inputs.model_smoke
+        if: always() && inputs.model_smoke
         env:
           STORYSHELF_SMOKE_PHASE: verify
           STORYSHELF_SMOKE_DIR: ${{ runner.temp }}/model-smoke
