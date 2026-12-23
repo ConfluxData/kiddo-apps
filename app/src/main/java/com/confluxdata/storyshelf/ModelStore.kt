@@ -20,31 +20,24 @@ object ModelSpec {
 }
 
 class ModelStore(private val context: Context) {
+    val file = File(context.noBackupFilesDir, "story-model.gguf")
     private val preferences = context.getSharedPreferences("model-library", Context.MODE_PRIVATE)
-    var kind = ModelKind.fromSaved(preferences.getString("model-kind", null))
-        private set
-    val file get() = File(context.noBackupFilesDir, kind.cacheName)
     @Volatile private var verifiedReady = false
     @Volatile private var activeConnection: HttpsURLConnection? = null
-    fun isReady() = verifiedReady && file.isFile && file.length() == kind.bytes
-    fun selectKind(value: ModelKind) {
-        verifiedReady = false
-        kind = value
-        preferences.edit().putString("model-kind", value.name).apply()
-    }
+    fun isReady() = verifiedReady && file.isFile && file.length() == ModelSpec.BYTES
     fun folderLabel(): String? = preferences.getString("folder-label", null)
     fun hasFolder() = preferences.getString("folder-uri", null) != null
     fun tokenSize() = TokenSize.fromSaved(preferences.getString("token-size", null))
     fun saveTokenSize(size: TokenSize) { preferences.edit().putString("token-size", size.name).apply() }
     private fun archive(): SharedModelFolder? = preferences.getString("folder-uri", null)?.let {
-        SharedModelFolder(context.contentResolver, Uri.parse(it), kind)
+        SharedModelFolder(context.contentResolver, Uri.parse(it))
     }
 
     suspend fun selectFolder(uri: Uri) = withContext(Dispatchers.IO) {
         check(uri.authority == "com.android.externalstorage.documents") { "Choose a folder on this phone, such as Documents/StoryShelfModels, rather than a cloud folder." }
         context.contentResolver.takePersistableUriPermission(uri,
             Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-        val selected = SharedModelFolder(context.contentResolver, uri, kind)
+        val selected = SharedModelFolder(context.contentResolver, uri)
         val label = selected.label()
         check(preferences.edit().putString("folder-uri", uri.toString()).putString("folder-label", label).commit()) {
             "Could not remember the model folder. Please select it again."
@@ -54,11 +47,11 @@ class ModelStore(private val context: Context) {
 
     suspend fun reuseSavedModel(): Boolean = withContext(Dispatchers.IO) {
         try {
-            verifiedReady = ModelRecovery(file, archive(), kind.bytes, kind.sha256).recover()
+            verifiedReady = ModelRecovery(file, archive()).recover()
             verifiedReady
         } catch (e: Exception) {
             if (e !is kotlinx.coroutines.CancellationException) {
-                verifiedReady = file.isFile && file.inputStream().use { verifiesModel(it, kind.bytes, kind.sha256) }
+                verifiedReady = file.isFile && file.inputStream().use { verifiesModel(it) }
             }
             throw e
         }
@@ -69,13 +62,13 @@ class ModelStore(private val context: Context) {
     suspend fun downloadModel(onProgress: suspend (Int) -> Unit) = withContext(Dispatchers.IO) {
         check(hasFolder()) { "Choose a reusable model folder in Settings first." }
         if (reuseSavedModel()) return@withContext
-        check(context.noBackupFilesDir.usableSpace > kind.bytes * 2 + 64L * 1024 * 1024) {
+        check(context.noBackupFilesDir.usableSpace > ModelSpec.BYTES * 2 + 64L * 1024 * 1024) {
             "Leave about 1.2 GB free for the reusable model and its working copy."
         }
         val connection = openDownload()
         try {
             connection.inputStream.use { source ->
-                VerifiedModelWriter(file, kind.bytes, kind.sha256).install(source, onProgress)
+                VerifiedModelWriter(file).install(source, onProgress)
             }
             verifiedReady = true
             archive()?.saveModel(file)
@@ -86,7 +79,7 @@ class ModelStore(private val context: Context) {
     }
 
     private suspend fun openDownload(): HttpsURLConnection {
-        var url = URL(kind.url)
+        var url = URL(ModelDownloadPolicy.URL)
         repeat(5) {
             currentCoroutineContext().ensureActive()
             check(ModelDownloadPolicy.allows(url.toURI())) { "The model source redirected to an unsupported address. Use file import instead." }
@@ -107,7 +100,7 @@ class ModelStore(private val context: Context) {
                         activeConnection = null
                     }
                     200 -> {
-                        check(connection.contentLengthLong == -1L || connection.contentLengthLong == kind.bytes) {
+                        check(connection.contentLengthLong == -1L || connection.contentLengthLong == ModelSpec.BYTES) {
                             "The model source returned an unexpected file size. Retry setup."
                         }
                         return connection
@@ -128,7 +121,7 @@ class ModelStore(private val context: Context) {
         File(context.noBackupFilesDir, "story-model.importing").delete()
         val input = checkNotNull(context.contentResolver.openInputStream(uri)) { "Could not open that model file." }
         input.use { source ->
-            VerifiedModelWriter(file, kind.bytes, kind.sha256).install(source)
+            VerifiedModelWriter(file).install(source)
         }
         verifiedReady = true
         archive()?.saveModel(file)

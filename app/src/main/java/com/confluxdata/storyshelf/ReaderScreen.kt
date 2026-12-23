@@ -54,6 +54,7 @@ import kotlin.math.abs
         }
         Text(story.title, style = MaterialTheme.typography.titleLarge, color = foreground, maxLines = 2,
             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        if (story.machineTranslated) TranslationAttribution(dark)
         error?.let { Text("Reading position couldn't be saved. $it", color = foreground, style = MaterialTheme.typography.bodySmall) }
         if (settings) {
             AlertDialog(onDismissRequest = { settings = false }, title = { Text("Reading appearance") }, text = {

@@ -6,13 +6,10 @@ import org.junit.Test
 class MarathiGenerationTest {
     private val profile = ChildProfile(name = "Mira", ageFrom = 6, ageTo = 8)
     private val tale = "एकदा छोटा ससा बागेत गेला. त्याने आपल्या मित्राला बोलावले आणि दोघांनी मिळून झाडाला पाणी दिले. सगळे आनंदी झाले आणि त्यांनी रोज बागेची काळजी घ्यायचे ठरवले."
-    @Test fun marathiPromptUsesSelectedLanguageAgeAndSharedEndingMarker() {
+    @Test fun marathiGuidanceCannotSendAnUnvalidatedDirectMarathiPrompt() {
         val guidance = StoryGuidance(profile.id, 6, 8, StoryLanguage.MARATHI)
-        val prompt = StoryPolicy.promptFor(guidance)
-        assertTrue(prompt.contains("साधी, नैसर्गिक मराठी"))
-        assertFalse(prompt.contains("gentle English stories"))
-        assertTrue(prompt.contains("6 ते 8")); assertTrue(prompt.contains("THE END"))
-        assertTrue(StoryPolicy.ideaFor("A friendly fox", guidance).endsWith("फक्त मराठीत गोष्ट लिही."))
+        assertThrows(IllegalArgumentException::class.java) { StoryPolicy.promptFor(guidance) }
+        assertTrue(StoryPolicy.promptFor(guidance.copy(language = StoryLanguage.ENGLISH)).contains("aged 6 to 8"))
         assertTrue(StoryLanguage.MARATHI.localGenerationAvailable)
         assertFalse(StoryLanguage.HINDI.localGenerationAvailable)
     }

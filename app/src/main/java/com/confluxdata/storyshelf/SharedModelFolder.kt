@@ -9,8 +9,7 @@ import java.io.File
 import java.io.InputStream
 
 /** A user-granted, on-device Documents folder, retained independently of app uninstall. */
-class SharedModelFolder(private val resolver: ContentResolver, private val tree: Uri,
-    private val kind: ModelKind = ModelKind.ENGLISH) : ModelArchive {
+class SharedModelFolder(private val resolver: ContentResolver, private val tree: Uri) : ModelArchive {
     private val rootId = DocumentsContract.getTreeDocumentId(tree)
     private val root = DocumentsContract.buildDocumentUriUsingTree(tree, rootId)
 
@@ -35,19 +34,19 @@ class SharedModelFolder(private val resolver: ContentResolver, private val tree:
         }
     }
 
-    override fun openModel(): InputStream? = find(kind.fileName)?.let {
+    override fun openModel(): InputStream? = find(ModelSpec.FILE_NAME)?.let {
         checkNotNull(resolver.openInputStream(it)) { "Cannot open the saved model. Choose the folder again." }
     }
 
     override suspend fun saveModel(file: File) {
-        val existing = find(kind.fileName)
+        val existing = find(ModelSpec.FILE_NAME)
         if (existing != null) {
-            val correct = checkNotNull(resolver.openInputStream(existing)).use { verifiesModel(it, kind.bytes, kind.sha256) }
+            val correct = checkNotNull(resolver.openInputStream(existing)).use { verifiesModel(it) }
             check(correct) { "The selected folder contains a different or damaged model. Choose another folder or remove that file yourself." }
             return
         }
         val temp = checkNotNull(DocumentsContract.createDocument(resolver, root, "application/octet-stream",
-            "${kind.fileName}.${java.util.UUID.randomUUID()}.partial")) { "Cannot create a model file in this folder." }
+            "${ModelSpec.FILE_NAME}.${java.util.UUID.randomUUID()}.partial")) { "Cannot create a model file in this folder." }
         var published = false
         try {
             file.inputStream().use { input ->
@@ -61,9 +60,9 @@ class SharedModelFolder(private val resolver: ContentResolver, private val tree:
                     }
                 }
             }
-            check(checkNotNull(resolver.openInputStream(temp)).use { verifiesModel(it, kind.bytes, kind.sha256) }) { "The reusable model copy could not be verified. Retry saving it." }
+            check(checkNotNull(resolver.openInputStream(temp)).use { verifiesModel(it) }) { "The reusable model copy could not be verified. Retry saving it." }
             currentCoroutineContext().ensureActive()
-            checkNotNull(DocumentsContract.renameDocument(resolver, temp, kind.fileName)) { "This folder cannot publish the reusable model. Choose another folder." }
+            checkNotNull(DocumentsContract.renameDocument(resolver, temp, ModelSpec.FILE_NAME)) { "This folder cannot publish the reusable model. Choose another folder." }
             published = true
         } finally {
             if (!published) runCatching { DocumentsContract.deleteDocument(resolver, temp) }

@@ -23,6 +23,7 @@ data class ListeningState(
     val error: String? = null, val title: String = "", val playing: Boolean = false,
     val position: Long = 0, val duration: Long = 0, val speed: Float = 1f,
     val sleepSeconds: Long = 0, val hasAudio: Boolean = false,
+    val machineTranslated: Boolean = false,
 )
 @UnstableApi
 class NarrationViewModel(application: Application) : AndroidViewModel(application) {
@@ -58,7 +59,8 @@ class NarrationViewModel(application: Application) : AndroidViewModel(applicatio
             playing = player.isPlaying, position = player.currentPosition.coerceAtLeast(0),
             duration = player.duration.takeUnless { it == C.TIME_UNSET }?.coerceAtLeast(0) ?: 0,
             speed = player.playbackParameters.speed, sleepSeconds = if (deadline > 0) ((deadline - SystemClock.elapsedRealtime()) / 1000).coerceAtLeast(0) else 0,
-            hasAudio = player.mediaItemCount > 0)
+            hasAudio = player.mediaItemCount > 0,
+            machineTranslated = player.currentMediaItem?.mediaMetadata?.extras?.getBoolean("machineTranslated", false) ?: false)
     }
     fun narrate(library: FamilyLibrary, profile: String, story: SavedStory) = start(library, profile, story.id,
         listOf(StoryEntry(id = story.id, storyId = story.id) to story))

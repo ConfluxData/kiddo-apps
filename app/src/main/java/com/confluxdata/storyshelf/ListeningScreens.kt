@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
             TextButton(onClick = audio::cancelPreparation) { Text("Cancel audio preparation") }
         } else if (state.hasAudio) {
             Text(state.title, style = MaterialTheme.typography.titleSmall, maxLines = 1)
+            if (state.machineTranslated) TranslationAttribution()
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = audio::toggle) { Text(if (state.playing) "Pause" else "Play") }
                 OutlinedButton(onClick = audio::stop) { Text("Stop") }
@@ -84,6 +85,7 @@ private fun time(ms: Long): String { val seconds = (ms / 1000).coerceAtLeast(0);
                 group.entries.forEachIndexed { index, entry ->
                     val story = state.library.stories.first { it.id == entry.storyId }
                     Text("${index + 1}. ${story.title}${if (!story.approved) " · unavailable" else ""}")
+                    if (story.machineTranslated) TranslationAttribution(compact = true)
                     if (story.approved) TextButton(onClick = { open(group.id, entry, story) }) { Text("Read story") }
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         TextButton(onClick = { family.moveEntry(group.id, entry.id, -1) }, enabled = !state.saving && index > 0) { Text("↑ Up") }

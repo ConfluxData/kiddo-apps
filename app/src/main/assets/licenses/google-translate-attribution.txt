@@ -1,0 +1,11 @@
+Google Translate attribution artwork
+
+Unmodified color/white regular and compact PNG badges from:
+https://docs.cloud.google.com/static/translate/images/google-translate-attribution.zip
+
+Used solely to attribute machine-translated content. Google and Google Translate
+are trademarks of Google LLC. No affiliation or endorsement is implied.
+
+Usage guidance:
+https://developers.google.com/ml-kit/language/translation/translation-terms
+https://docs.cloud.google.com/translate/attribution

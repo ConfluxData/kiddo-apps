@@ -79,7 +79,7 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
             require(child.ageFrom == guidance.ageFrom && child.ageTo == guidance.ageTo) { "The profile's age range changed. Generate again." }
             val first = draft.text.lineSequence().firstOrNull { it.isNotBlank() }?.trim()?.removePrefix("#")?.trim()
             library.publish(child.id, first?.take(100)?.takeIf(String::isNotBlank) ?: "A little adventure",
-                draft.text, guidance.language, StorySource.GENERATED, draft.complete, draft.id)
+                draft.text, guidance.language, StorySource.GENERATED, draft.complete, draft.id, draft.machineTranslated)
         }
     }
     fun bringStory(profile: String, title: String, text: String, language: StoryLanguage, editId: String?, done: (String) -> Unit) {

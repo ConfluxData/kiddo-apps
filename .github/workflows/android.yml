@@ -16,6 +16,11 @@ on:
         required: false
         type: boolean
         default: true
+      translation_smoke:
+        description: 'Verify real Marathi translation and save/reload offline in a CI Android emulator'
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -33,6 +38,16 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+
+      - name: Check requested validation
+        env:
+          TRANSLATION_SMOKE: ${{ inputs.translation_smoke }}
+          MODEL_SMOKE: ${{ inputs.model_smoke }}
+        run: |
+          if [[ "$TRANSLATION_SMOKE" == true && "$MODEL_SMOKE" != true ]]; then
+            echo 'translation_smoke requires model_smoke to provision the verified CI model.'
+            exit 1
+          fi
 
       - name: Set up Java 17
         uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
@@ -56,7 +71,7 @@ jobs:
           log-accepted-android-sdk-licenses: false
 
       - name: Install required Android SDK packages
-        run: sdkmanager 'platforms;android-36' 'build-tools;35.0.0' 'ndk;28.2.13676358' 'cmake;3.22.1'
+        run: sdkmanager 'platform-tools' 'platforms;android-36' 'build-tools;35.0.0' 'ndk;28.2.13676358' 'cmake;3.22.1'
 
       - name: Check out pinned local inference runtime
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -119,7 +134,7 @@ jobs:
           retention-days: 3
 
       - name: Prepare APK download
-        if: github.event_name == 'workflow_dispatch' && inputs.publish_apk
+        if: github.event_name == 'workflow_dispatch' && (inputs.publish_apk || inputs.translation_smoke)
         run: |
           mkdir -p dist
           cp app/build/outputs/apk/debug/app-debug.apk dist/storyshelf-debug.apk
@@ -140,6 +155,25 @@ jobs:
           PY
           cd dist
           sha256sum storyshelf-debug.apk > SHA256SUMS.txt
+
+      - name: Verify real Marathi pipeline offline on Android CI
+        if: inputs.translation_smoke
+        env:
+          STORYSHELF_KEYSTORE_PASSWORD: ${{ secrets.STORYSHELF_KEYSTORE_PASSWORD }}
+        run: bash tools/translation-smoke-ci.sh
+
+      - name: Upload Android translation evidence
+        if: always() && inputs.translation_smoke
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: translation-check-${{ github.run_number }}
+          path: |
+            translation-evidence/
+            app/build/reports/androidTests/connected/
+            app/build/outputs/androidTest-results/connected/
+            ${{ runner.temp }}/emulator.log
+          if-no-files-found: ignore
+          retention-days: 3
 
       - name: Upload APK
         if: github.event_name == 'workflow_dispatch' && inputs.publish_apk

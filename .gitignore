@@ -9,6 +9,9 @@ local.properties
 *.aab
 *.jks
 *.keystore
+*.p12
+/tokens/
+client_secret*.json
 .env
 .env.*
 *.gguf

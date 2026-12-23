@@ -13,6 +13,7 @@ data class SavedStory(
     val complete: Boolean = true, val position: Int = 0, val revision: Int = 1,
     val source: StorySource = StorySource.GENERATED,
     val language: StoryLanguage = StoryLanguage.ENGLISH,
+    val machineTranslated: Boolean = false,
 )
 enum class GroupKind { COLLECTION, PLAYLIST }
 data class StoryEntry(val id: String = UUID.randomUUID().toString(), val storyId: String)
@@ -69,7 +70,7 @@ data class FamilyLibrary(
         stories = stories.filterNot { it.profileId == id }, groups = groups.filterNot { it.profileId == id }).checked()
     /** Since schema 4, approved is a legacy field name for exact-revision content eligibility. */
     fun publish(profile: String, title: String, rawText: String, language: StoryLanguage,
-        source: StorySource, complete: Boolean = true, id: String? = null): FamilyLibrary {
+        source: StorySource, complete: Boolean = true, id: String? = null, machineTranslated: Boolean = false): FamilyLibrary {
         val child = profiles.firstOrNull { it.id == profile } ?: error("Choose a profile first.")
         val text = rawText.replace("\r\n", "\n").replace('\r', '\n')
         if (source == StorySource.PASTED) require(rawText.length <= StoryPolicy.MAX_PASTED_STORY) { "Keep imported stories to 100,000 characters." }
@@ -78,9 +79,10 @@ data class FamilyLibrary(
         val existing = id?.let { wanted -> stories.firstOrNull { it.id == wanted } }
         require(existing == null || existing.profileId == profile) { "This story belongs to another profile." }
         val saved = if (existing == null) SavedStory(id = id ?: UUID.randomUUID().toString(), profileId = profile,
-            title = title.trim(), text = text, approved = true, source = source, language = language)
+            title = title.trim(), text = text, approved = true, source = source, language = language, machineTranslated = machineTranslated)
         else existing.copy(title = title.trim(), text = text, approved = true, complete = true, position = 0,
-            revision = existing.revision + 1, source = source, language = language)
+            revision = existing.revision + 1, source = source, language = language,
+            machineTranslated = existing.machineTranslated || machineTranslated)
         return copy(stories = if (existing == null) stories + saved else stories.map { if (it.id == id) saved else it }).checked()
     }
     fun shelf(profile: String) = stories.filter { it.profileId == profile && it.approved && it.complete }

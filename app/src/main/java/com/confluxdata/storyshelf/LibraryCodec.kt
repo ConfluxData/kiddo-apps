@@ -8,7 +8,7 @@ object LibraryCodec {
     fun decode(bytes: ByteArray): FamilyLibrary {
         val root = JSONObject(String(bytes, Charsets.UTF_8))
         val version = root.getInt("schema")
-        require(version in 1..4) { "This library needs a newer version of StoryShelf." }
+        require(version in 1..5) { "This library needs a newer version of StoryShelf." }
         fun rows(array: JSONArray) = (0 until array.length()).map(array::getJSONObject)
         return FamilyLibrary(
             profiles = rows(root.getJSONArray("profiles")).map {
@@ -19,7 +19,8 @@ object LibraryCodec {
                 SavedStory(it.getString("id"), it.getString("profile"), it.getString("title"), it.getString("text"),
                     it.getBoolean("approved"), it.getBoolean("complete"), it.getInt("position"), it.getInt("revision"),
                     if (version < 3) StorySource.GENERATED else StorySource.valueOf(it.getString("source")),
-                    if (version < 4) StoryLanguage.ENGLISH else StoryLanguage.fromTag(it.getString("language")))
+                    if (version < 4) StoryLanguage.ENGLISH else StoryLanguage.fromTag(it.getString("language")),
+                    if (version < 5) false else it.getBoolean("machineTranslated"))
             }, fontSize = root.getInt("fontSize"), appearance = root.getString("appearance"),
             groups = if (version == 1) emptyList() else rows(root.getJSONArray("groups")).map { g ->
                 StoryGroup(g.getString("id"), g.getString("profile"), g.getString("title"), GroupKind.valueOf(g.getString("kind")),
@@ -37,13 +38,13 @@ object LibraryCodec {
         val stories = JSONArray().apply { library.stories.forEach { s -> put(JSONObject()
             .put("id", s.id).put("profile", s.profileId).put("title", s.title).put("text", s.text)
             .put("approved", s.approved).put("complete", s.complete).put("position", s.position).put("revision", s.revision)
-            .put("source", s.source.name).put("language", s.language.tag)) } }
+            .put("source", s.source.name).put("language", s.language.tag).put("machineTranslated", s.machineTranslated)) } }
         val groups = JSONArray().apply { library.groups.forEach { g -> put(JSONObject()
             .put("id", g.id).put("profile", g.profileId).put("title", g.title).put("kind", g.kind.name)
             .put("readingEntry", g.readingEntry ?: JSONObject.NULL).put("entries", JSONArray().apply {
                 g.entries.forEach { e -> put(JSONObject().put("id", e.id).put("story", e.storyId)) }
             })) } }
-        return JSONObject().put("schema", 4).put("profiles", profiles).put("stories", stories).put("groups", groups)
+        return JSONObject().put("schema", 5).put("profiles", profiles).put("stories", stories).put("groups", groups)
             .put("readerFont", library.readerFont).put("readerSpacing", library.readerSpacing)
             .put("fontSize", library.fontSize).put("appearance", library.appearance).toString().toByteArray(Charsets.UTF_8)
     }

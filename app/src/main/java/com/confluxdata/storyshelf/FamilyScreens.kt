@@ -141,8 +141,11 @@ import androidx.compose.ui.unit.sp
                     Surface(color = MaterialTheme.colorScheme.primaryContainer) {
                         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                             TextButton(onClick = { page = "player" }, modifier = Modifier.weight(1f)) {
-                                Text(if (audio.preparing) audio.status else audio.error ?: audio.title,
-                                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Column {
+                                    Text(if (audio.preparing) audio.status else audio.error ?: audio.title,
+                                        maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    if (audio.machineTranslated) TranslationAttribution(compact = true)
+                                }
                             }
                             if (audio.hasAudio) TextButton(onClick = narration::toggle) { Text(if (audio.playing) "Pause" else "Play") }
                             if (audio.preparing) TextButton(onClick = narration::cancelPreparation) { Text("Cancel") }
@@ -196,6 +199,7 @@ import androidx.compose.ui.unit.sp
                                             StoryCover(item.title, stories.indexOf(item) + selected.avatar)
                                             Text(item.title, style = MaterialTheme.typography.titleMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
                                             Text(item.language.label, style = MaterialTheme.typography.bodySmall)
+                                            if (item.machineTranslated) TranslationAttribution(compact = true)
                                         }
                                     }
                                 }
@@ -207,6 +211,7 @@ import androidx.compose.ui.unit.sp
                         StoryCover(story.title, selected?.avatar ?: 0)
                         Heading(story.title, "${story.language.label} · ${selected?.name.orEmpty()}")
                         Text(story.text.take(180), maxLines = 5, overflow = TextOverflow.Ellipsis)
+                        if (story.machineTranslated) TranslationAttribution()
                         if (story.approved && story.complete) {
                             Button(onClick = { page = "reader" }, modifier = Modifier.fillMaxWidth()) { Text("Read story") }
                             OutlinedButton(onClick = { narration.narrate(state.library, story.profileId, story); page = "player" }, enabled = audio.connected && !audio.preparing && !state.saving, modifier = Modifier.fillMaxWidth()) { Text("Narrate") }
@@ -247,15 +252,17 @@ import androidx.compose.ui.unit.sp
                                 ChoiceField("Story length", length, listOf("Short", "Medium", "Long"), !engine.busy) { length = it }
                                 Text("Longer stories may take more time. Your maximum output budget is ${engine.tokenSize.label}.", style = MaterialTheme.typography.bodySmall)
                                 if (selected.ageFrom == null) OutlinedButton(onClick = { editProfile = selected.id; profileEditor = true }, enabled = !engine.busy) { Text("Add this profile's age range") }
-                                val modelSupportsLanguage = engine.modelKind.supports(StoryLanguage.fromTag(languageTag))
+                                val modelSupportsLanguage = languageTag != "mr" || engine.translationReady
                                 if (!engine.modelReady || !modelSupportsLanguage) OutlinedButton(onClick = { section = "settings"; page = "models" }) {
-                                    Text(if (!modelSupportsLanguage) "Set up Marathi model · 397 MB" else "Set up Free story model")
+                                    Text(if (!modelSupportsLanguage) "Set up Marathi language pack" else "Set up Free story model")
                                 }
                                 Button(onClick = {
                                     savedDraftId = null; family.clearError()
                                     lab.generate(StoryGuidance(selected.id, selected.ageFrom ?: 0, selected.ageTo ?: 0,
                                         StoryLanguage.fromTag(languageTag), mood, length))
-                                }, enabled = !busy && engine.modelReady && modelSupportsLanguage && selected.ageFrom != null, modifier = Modifier.fillMaxWidth()) { Text("Generate story") }
+                                }, enabled = !busy && engine.modelReady && modelSupportsLanguage && selected.ageFrom != null, modifier = Modifier.fillMaxWidth()) {
+                                    Text(if (languageTag == "mr") "Generate & Translate with Google" else "Generate story")
+                                }
                                 StatusContent(engine, lab::cancel)
                                 engine.draft?.let { draft ->
                                     if (draft.complete) OutlinedButton(onClick = { family.saveGenerated(draft) { id -> saved(id); lab.clearDraft() } }, enabled = !state.saving) { Text("Retry saving story") }
@@ -296,8 +303,8 @@ import androidx.compose.ui.unit.sp
                     page == "models" -> {
                         Heading("Free story model", "Set up once, then create offline")
                         ModelSettings(engine.busy, engine.modelReady, engine.folderLabel, engine.tokenSize,
-                            engine.modelKind, lab::changeModel,
                             { folderPicker.launch(null) }, { picker.launch(arrayOf("*/*")) }, lab::downloadModel, lab::checkSavedModel, lab::changeTokenSize)
+                        TranslationSetup(engine, lab::downloadTranslation, lab::checkTranslation, lab::disableTranslation)
                         StatusContent(engine, lab::cancel)
                     }
                     page == "storage" -> {
@@ -424,8 +431,8 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
         } }
     }
     if (generating) Text(if (selected == StoryLanguage.MARATHI)
-        "Marathi generation is experimental on this small model. Try a short idea; unclear or repetitive output is held back."
-        else "English and experimental Marathi work on this phone. Hindi generation is coming later.", style = MaterialTheme.typography.bodySmall)
+        "Generates an English draft, then translates it on this phone with Google. Requires the optional Marathi pack in Settings. English or Marathi ideas are supported; translation quality can vary."
+        else "English drafts work locally. Marathi uses an optional on-device language pack. Hindi generation is coming later.", style = MaterialTheme.typography.bodySmall)
 }
 private fun animal(index: Int) = listOf("Fox", "Bear", "Owl")[index.coerceIn(0, 2)]
 @Composable private fun ProfileDialog(state: FamilyState, profile: ChildProfile?, family: FamilyViewModel, close: () -> Unit) {

@@ -17,7 +17,10 @@ import kotlinx.coroutines.isActive
 data class StoryLabState(
     val idea: String = "A small dragon and a squirrel learn to share a moonlit garden",
     val modelReady: Boolean = false,
-    val modelKind: ModelKind = ModelKind.ENGLISH,
+    val translationEnabled: Boolean = false,
+    val translationReady: Boolean = false,
+    val translationBusy: Boolean = false,
+    val translationStatus: String = "Marathi translation is optional and off until enabled here.",
     val busy: Boolean = false,
     val status: String = "Download the story model once to begin.",
     val downloadPercent: Int? = null,
@@ -31,32 +34,57 @@ data class StoryLabState(
 
 class StoryLabViewModel(application: Application) : AndroidViewModel(application) {
     private val models = ModelStore(application)
-    private val generator: StoryGenerator = LocalStoryGenerator(models)
+    private val translations = MarathiTranslation(application)
+    private val generator: StoryGenerator = LocalStoryGenerator(models, translations)
     private val mutableState = MutableStateFlow(StoryLabState(
-        busy = true, modelKind = models.kind, folderLabel = models.folderLabel(), tokenSize = models.tokenSize(),
+        busy = true, translationEnabled = translations.enabled,
+        folderLabel = models.folderLabel(), tokenSize = models.tokenSize(),
         status = "Checking saved model files…",
     ))
     val state = mutableState.asStateFlow()
     private var job: Job? = null
     private var nativePrepared = false
+    private var translationJob: Job? = null
 
     fun selectedModelFile(uri: android.net.Uri, folder: Boolean) {
         if (folder) selectFolder(uri) else importModel(uri)
     }
 
-    init { checkSavedModel() }
+    init { checkSavedModel(); checkTranslation() }
+
+    fun checkTranslation() = translationSetup(download = false)
+    fun downloadTranslation() = translationSetup(download = true)
+    fun disableTranslation() {
+        if (mutableState.value.busy || mutableState.value.translationBusy) return
+        translations.disable()
+        mutableState.value = mutableState.value.copy(translationEnabled = false, translationReady = false,
+            translationStatus = "Marathi translation is off. Its downloaded pack is kept for reuse.")
+    }
+    private fun translationSetup(download: Boolean) {
+        if (translationJob?.isActive == true || (download && mutableState.value.busy)) return
+        mutableState.value = mutableState.value.copy(translationBusy = true,
+            translationStatus = if (download) "Google is downloading the Marathi pack on Wi-Fi. Its SDK may continue this request in the background." else "Checking the Marathi language pack…")
+        translationJob = viewModelScope.launch {
+            try {
+                if (download) translations.enableAndDownload() else translations.refresh()
+                mutableState.value = mutableState.value.copy(translationStatus = if (translations.ready)
+                    "Marathi pack ready. English drafting and translation work on this phone." else "Enable and download the Marathi pack to generate in Marathi.")
+            } catch (_: kotlinx.coroutines.TimeoutCancellationException) {
+                mutableState.value = mutableState.value.copy(translationStatus = "The download/check has not finished. Google may still be downloading. Connect to Wi-Fi and tap Check Marathi pack.")
+            } catch (_: CancellationException) { throw CancellationException() }
+            catch (e: Exception) {
+                mutableState.value = mutableState.value.copy(translationStatus = "Marathi pack unavailable. Connect to Wi-Fi and retry setup. ${e.message.orEmpty().take(180)}")
+            } finally {
+                mutableState.value = mutableState.value.copy(translationBusy = false,
+                    translationEnabled = translations.enabled, translationReady = translations.ready)
+            }
+        }
+    }
 
     fun changeTokenSize(size: TokenSize) {
         if (mutableState.value.busy) return
         models.saveTokenSize(size)
         mutableState.value = mutableState.value.copy(tokenSize = size)
-    }
-
-    fun changeModel(kind: ModelKind) {
-        if (mutableState.value.busy || models.kind == kind) return
-        models.selectKind(kind)
-        mutableState.value = mutableState.value.copy(modelKind = kind, modelReady = false, draft = null)
-        checkSavedModel()
     }
 
     fun checkSavedModel() {
@@ -105,7 +133,7 @@ class StoryLabViewModel(application: Application) : AndroidViewModel(application
         }
         mutableState.value = mutableState.value.copy(
             busy = true, draft = null, downloadPercent = 0,
-            status = "Downloading model (${models.kind.megabytes} MB)… Keep the app open. Cancel anytime.",
+            status = "Downloading model (491 MB)… Keep the app open. Cancel anytime.",
         )
         job = viewModelScope.launch {
             try {
@@ -113,7 +141,7 @@ class StoryLabViewModel(application: Application) : AndroidViewModel(application
                     withContext(Dispatchers.Main.immediate) {
                         mutableState.value = mutableState.value.copy(
                             downloadPercent = percent,
-                            status = if (percent == 100) "Verifying and saving reusable model copy…" else "Downloading model: $percent% of ${models.kind.megabytes} MB",
+                            status = if (percent == 100) "Verifying and saving reusable model copy…" else "Downloading model: $percent% of 491 MB",
                         )
                     }
                 }
@@ -135,7 +163,7 @@ class StoryLabViewModel(application: Application) : AndroidViewModel(application
 
     fun importModel(uri: android.net.Uri) {
         if (mutableState.value.busy) return
-        mutableState.value = mutableState.value.copy(busy = true, draft = null, status = "Importing and verifying model (${models.kind.megabytes} MB)…")
+        mutableState.value = mutableState.value.copy(busy = true, draft = null, status = "Importing and verifying model (491 MB)…")
         job = viewModelScope.launch {
             try {
                 models.importModel(uri)
@@ -153,9 +181,9 @@ class StoryLabViewModel(application: Application) : AndroidViewModel(application
     fun generate(guidance: StoryGuidance) {
         val current = mutableState.value
         if (current.busy || !current.modelReady) return
-        if (!models.kind.supports(guidance.language)) {
+        if (guidance.language == StoryLanguage.MARATHI && !translations.ready) {
             mutableState.value = current.copy(draft = null,
-                status = "For Marathi, choose English & Marathi in Settings → Free story model, then download its model. Your English model is kept.")
+                status = "For Marathi, enable and download the language pack in Settings → Free story model.")
             return
         }
         val issue = runCatching { guidance.checked() }.exceptionOrNull()?.message ?: StoryPolicy.validateIdea(current.idea)
@@ -172,7 +200,8 @@ class StoryLabViewModel(application: Application) : AndroidViewModel(application
         }
         mutableState.value = current.copy(busy = true, draft = null, generationSeconds = 0, stopping = false,
             generationProgress = GenerationProgress(GenerationStage.LOADING_MODEL, 0),
-            status = "Generating locally… Keep this screen open. Cancel anytime.")
+            status = if (guidance.language == StoryLanguage.MARATHI) "Writing an English draft, then translating on this phone… Cancel anytime."
+                else "Generating locally… Keep this screen open. Cancel anytime.")
         job = viewModelScope.launch {
             val started = SystemClock.elapsedRealtime()
             val monitor = launch {
@@ -194,6 +223,8 @@ class StoryLabViewModel(application: Application) : AndroidViewModel(application
                     draft = draft,
                     status = if (draft.complete) "Story ready. Checking before saving to your bookshelf." else "Token limit reached. This unfinished story has not been added to the bookshelf. Try a shorter idea.",
                 )
+            } catch (_: kotlinx.coroutines.TimeoutCancellationException) {
+                mutableState.value = mutableState.value.copy(status = "Generation/translation reached the three-minute limit. Choose a shorter story.")
             } catch (_: CancellationException) {
                 mutableState.value = mutableState.value.copy(status = "Cancelled. No story was saved.")
             } catch (e: Exception) {
