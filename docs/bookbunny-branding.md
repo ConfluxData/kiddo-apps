@@ -12,6 +12,10 @@ The user chose **BookBunny** and requested a small, friendly rabbit reading an o
 - The Google consent-screen brand is external Cloud configuration and may still say StoryShelf until the owner updates Branding. Existing Android OAuth package/SHA registration is unchanged; a display-name change does not require a new key/client.
 - Catalog/provider/pricing ideas remain proposals; this update only changes branding.
 
+## Distribution and build names
+
+The user also authorized renaming the APK and related build labels. New deliveries use **bookbunny-debug.apk**, artifact **bookbunny-debug-&lt;run number&gt;**, workflow **BookBunny Android APK**, and Gradle root project **BookBunny**. Checksum/certificate/aapt steps all consume the renamed APK. Existing artifact URLs/names remain historical evidence; do not rewrite them. Package/signing/storage/Drive identifiers stay compatible. Version remains 0.14 because this follow-up changes build/distribution labels, not app features. New CI verification pending.
+
 ## Assets and generation
 
 Built-in **image_gen**, transparent-background generation; final unedited 1254 × 1254 RGBA PNG copied into the workspace at **app/src/main/res/drawable-nodpi/bookbunny_mascot.png**. The original generated file remains in the tool's default generated_images directory. No API-key/CLI fallback or Python image editing used.

@@ -1,4 +1,4 @@
-name: Android APK
+name: BookBunny Android APK
 
 on:
   push:
@@ -137,10 +137,10 @@ jobs:
         if: github.event_name == 'workflow_dispatch' && (inputs.publish_apk || inputs.translation_smoke)
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk dist/storyshelf-debug.apk
+          cp app/build/outputs/apk/debug/app-debug.apk dist/bookbunny-debug.apk
           cp third_party/llama.cpp/LICENSE dist/llama.cpp-LICENSE.txt
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs dist/storyshelf-debug.apk > dist/signing-certificate.txt
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging dist/storyshelf-debug.apk > dist/apk-info.txt
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs dist/bookbunny-debug.apk > dist/signing-certificate.txt
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging dist/bookbunny-debug.apk > dist/apk-info.txt
           python3 - <<'PY'
           import json, shlex
           from pathlib import Path
@@ -155,7 +155,7 @@ jobs:
               assert levels and levels[-1] == '-O3', (entry['file'], levels)
           PY
           cd dist
-          sha256sum storyshelf-debug.apk > SHA256SUMS.txt
+          sha256sum bookbunny-debug.apk > SHA256SUMS.txt
 
       - name: Verify real Marathi pipeline offline on Android CI
         if: inputs.translation_smoke
@@ -180,7 +180,7 @@ jobs:
         if: github.event_name == 'workflow_dispatch' && inputs.publish_apk
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: storyshelf-debug-${{ github.run_number }}
+          name: bookbunny-debug-${{ github.run_number }}
           path: dist/
           if-no-files-found: error
           retention-days: 3

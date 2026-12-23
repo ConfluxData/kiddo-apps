@@ -28,8 +28,8 @@ Standard hosted-runner compute is free for public repositories. Private reposito
 
 ## Download and install
 
-1. Open [Actions → Android APK](https://github.com/ConfluxData/kiddo-apps/actions/workflows/android.yml), then the latest successful run. You must be signed in to GitHub to download workflow artifacts.
-2. Under **Artifacts**, download `storyshelf-debug-<run number>` and unzip it. It contains `storyshelf-debug.apk` and `SHA256SUMS.txt`.
+1. Open [Actions → BookBunny Android APK](https://github.com/ConfluxData/kiddo-apps/actions/workflows/android.yml), then the latest successful delivery run. You must be signed in to GitHub to download workflow artifacts.
+2. Under **Artifacts**, download `bookbunny-debug-<run number>` and unzip it. It contains `bookbunny-debug.apk` and `SHA256SUMS.txt`. Historical artifacts retain their original StoryShelf filenames.
 3. Transfer the APK to your Android phone (Android 16/API 36 or later, arm64), or download it directly on the phone.
 4. Open the APK in Files/Downloads. If prompted, allow **Install unknown apps** for that specific browser/file manager, then install. Device policy or Android security checks may require additional confirmation. You can turn that permission off afterward.
 5. Open **BookBunny** (previously StoryShelf Next), create a fictional nickname/age-range profile and open its bookshelf; there is no PIN. **Create → Bring your story** works without a model. For generation, set up the model in **Settings → Free story model**. Returning from a file picker no longer requires unlocking.
