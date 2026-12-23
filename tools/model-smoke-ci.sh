@@ -8,7 +8,7 @@ cmake -S third_party/llama.cpp -B "$runtime" -DCMAKE_BUILD_TYPE=Release \
   -DBUILD_SHARED_LIBS=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF \
   -DLLAMA_BUILD_TOOLS=OFF -DLLAMA_BUILD_COMMON=OFF -DLLAMA_BUILD_SERVER=OFF \
   -DLLAMA_CURL=OFF -DGGML_NATIVE=OFF -DGGML_OPENMP=OFF -DGGML_LLAMAFILE=OFF
-cmake --build "$runtime" --parallel 4
+cmake --build "$runtime" --parallel 4 --target llama
 mapfile -t libraries < <(find "$runtime" -name '*.a' -type f | sort)
 g++ -std=c++17 -O3 -pthread -Iapp/src/main/cpp -Ithird_party/llama.cpp/include \
   -Ithird_party/llama.cpp/ggml/include app/src/test/cpp/model_smoke.cpp \
@@ -43,6 +43,9 @@ for case in cases:
         details = 'Host test exceeded 200 seconds and was terminated.\n'
         failed.append(name)
     (root / (name + '.stats.txt')).write_text(details)
+    output = root / (name + '.result')
+    if output.is_file():
+        (root / (name + '.story.txt')).write_text(output.read_bytes()[1:].decode('utf-8'))
     print(name, details.strip(), flush=True)
 assert not failed, 'Real generation failed: ' + ', '.join(failed)
 PY

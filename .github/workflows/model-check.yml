@@ -1,0 +1,66 @@
+name: Native model comparison
+
+on:
+  workflow_dispatch:
+    inputs:
+      fixture_run:
+        description: 'Android CI run that exported the actual app prompts/model specs'
+        type: string
+        required: true
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out app engine
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Load verified app-generated fictional fixtures
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FIXTURE_RUN: ${{ inputs.fixture_run }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re, subprocess
+          run = os.environ['FIXTURE_RUN']
+          assert re.fullmatch(r'[0-9]+', run), 'Invalid run ID'
+          info = json.loads(subprocess.check_output(['gh', 'run', 'view', run, '--json', 'headSha,number,event,headBranch']))
+          assert info['event'] == 'workflow_dispatch' and info['headBranch'] in ('master', 'main'), 'Use a reviewed app CI run'
+          subprocess.run(['git', 'diff', '--exit-code', info['headSha'], 'HEAD', '--',
+              'app/src/main/java', 'app/src/test/java/com/confluxdata/storyshelf/RealModelSmokeTest.kt'], check=True)
+          subprocess.run(['gh', 'run', 'download', run, '-n', 'model-smoke-' + str(info['number']),
+              '--dir', os.environ['RUNNER_TEMP'] + '/model-smoke'], check=True)
+          print('App fixture source:', info['headSha'])
+          PY
+
+      - name: Check out pinned inference runtime
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: ggml-org/llama.cpp
+          ref: 7b923e60af99239b876f33c192b736623ab573cf # v1.2.0, same as Android CI
+          path: third_party/llama.cpp
+          persist-credentials: false
+
+      - name: Generate with the shared app engine
+        run: bash tools/model-smoke-ci.sh
+
+      - name: Upload fictional model output (never model weights)
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: native-model-check-${{ github.run_number }}
+          path: |
+            ${{ runner.temp }}/model-smoke/*.txt
+            ${{ runner.temp }}/model-smoke/*.json
+            ${{ runner.temp }}/model-smoke/*.result
+          if-no-files-found: ignore
+          retention-days: 3
