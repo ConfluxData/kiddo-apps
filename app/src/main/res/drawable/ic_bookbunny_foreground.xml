@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The complete mascot stays within the adaptive icon's 66 dp safe area. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:insetLeft="22.5%" android:insetTop="22.5%"
+    android:insetRight="22.5%" android:insetBottom="22.5%">
+    <bitmap android:src="@drawable/bookbunny_mascot" android:gravity="fill" android:filter="true" />
+</inset>

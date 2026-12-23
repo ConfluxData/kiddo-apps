@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">StoryShelf Test</string>
-    <string name="title">Hello, StoryShelf!</string>
+    <string name="app_name">BookBunny</string>
+    <string name="title">Hello, BookBunny!</string>
     <string name="intro">Your first little story app is running.</string>
     <string name="test_button">Test button</string>
     <string name="test_success">It works! Ready for our next chapter.</string>

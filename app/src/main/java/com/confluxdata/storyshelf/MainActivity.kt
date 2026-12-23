@@ -71,7 +71,7 @@ class MainActivity : ComponentActivity() {
         Text(ModelSpec.NAME, style = MaterialTheme.typography.bodyMedium)
         Text("Reuse your existing English model. Optional Marathi uses the language pack below; no larger LLM is required.", style = MaterialTheme.typography.bodySmall)
         Text("Folder: ${folderLabel ?: "not selected"}", style = MaterialTheme.typography.titleSmall)
-        Text("Choose or create Documents/StoryShelfModels on this phone. The saved file stays there after uninstall; select the same folder again after reinstalling.",
+        Text("Choose your existing model folder on this phone, or create Documents/BookBunnyModels. The saved file stays there after uninstall; select the same folder again after reinstalling.",
             style = MaterialTheme.typography.bodyMedium)
         Button(onClick = chooseFolder, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Choose model folder") }
         if (!modelReady) Button(onClick = download, enabled = !busy && folderLabel != null,

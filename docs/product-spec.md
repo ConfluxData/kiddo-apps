@@ -1,4 +1,6 @@
-# StoryShelf product requirements
+# BookBunny product requirements
+
+2026-12-23 branding decision: the user chose **BookBunny** as the visible app name and requested a small rabbit reading a book with headphones, with a simple friendly mascot feel. v0.14 applies the name/logo to the launcher and app UI; stable package `com.confluxdata.storyshelf`, signing key, library formats, Drive identity and existing model archives remain compatible. This branding change does not select a new catalog, generation model, premium provider or pricing. [Assets and evidence](bookbunny-branding.md).
 
 2026-12-23 implementation update: direct Marathi on the small LLM candidates failed real-output quality checks. User approved optional **on-device Google ML Kit translation with disclosed SDK diagnostics/usage metadata**, a narrow exception to the no-analytics rule. v0.13 drafts/checks English with the existing reusable local model, optionally translates Marathi-script ideas to English and the finished story to Marathi on the phone, then checks again. Device-local consent, explicit Wi-Fi language-pack download, persisted Google attribution, strict UTF-8 and cancellation/size/time bounds are required. No cloud story translation/inference, paid API credits, import translation or general analytics are authorized. Actual CI/phone evidence is tracked in [the investigation](marathi-login-fix.md). Stable signing and exact-package Google OAuth setup replace ephemeral identity; a separate StoryShelf Next package preserves the old app's private library.
 

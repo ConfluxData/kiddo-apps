@@ -48,7 +48,7 @@ class NarrationViewModel(application: Application) : AndroidViewModel(applicatio
                     }
                 }) }
                 refresh()
-            } catch (_: Exception) { mutable.value = mutable.value.copy(error = "The audio player couldn't connect. Close and reopen StoryShelf to retry.") }
+            } catch (_: Exception) { mutable.value = mutable.value.copy(error = "The audio player couldn't connect. Close and reopen BookBunny to retry.") }
         }, application.mainExecutor)
         viewModelScope.launch { while (isActive) { delay(500); refresh() } }
     }

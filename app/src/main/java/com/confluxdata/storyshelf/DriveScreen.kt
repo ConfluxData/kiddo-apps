@@ -17,7 +17,7 @@ import androidx.compose.ui.unit.dp
     Heading("Storage & Google Drive", "Your library, with an offline copy")
     PaperCard("On this device") { Text("Stories, profiles and ordinary settings always save here first. No folder selection is needed.") }
     PaperCard("Google Drive") {
-        Text("Connect to save private app-data snapshots in your Google account. They are visible inside StoryShelf, not as a normal Drive folder.")
+        Text("Connect to save private app-data snapshots in your Google account. They are visible inside BookBunny, not as a normal Drive folder.")
         Text("After connecting, changes save automatically while the app is running. Offline changes stay here until a successful save. Model files, audio and credentials stay on this device.", style = MaterialTheme.typography.bodySmall)
         Text(state.status)
         state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }

@@ -8,7 +8,7 @@ object LibraryCodec {
     fun decode(bytes: ByteArray): FamilyLibrary {
         val root = JSONObject(String(bytes, Charsets.UTF_8))
         val version = root.getInt("schema")
-        require(version in 1..5) { "This library needs a newer version of StoryShelf." }
+        require(version in 1..5) { "This library needs a newer version of BookBunny." }
         fun rows(array: JSONArray) = (0 until array.length()).map(array::getJSONObject)
         return FamilyLibrary(
             profiles = rows(root.getJSONArray("profiles")).map {

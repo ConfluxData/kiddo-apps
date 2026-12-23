@@ -28,7 +28,7 @@ object DriveSnapshotCodec {
     fun decode(bytes: ByteArray): DriveSnapshot {
         require(bytes.size in 1..MAX_BYTES) { "Drive snapshot size is invalid." }
         val root = JSONObject(String(bytes, Charsets.UTF_8))
-        require(root.getInt("snapshotSchema") == 1) { "This backup needs a newer StoryShelf version." }
+        require(root.getInt("snapshotSchema") == 1) { "This backup needs a newer BookBunny version." }
         val library = LibraryCodec.decode(root.getJSONObject("library").toString().toByteArray(Charsets.UTF_8))
         val ids = library.profiles.map { it.id } + library.stories.map { it.id } + library.groups.flatMap { g -> listOf(g.id) + g.entries.map { it.id } }
         require(ids.all { runCatching { UUID.fromString(it).toString() == it }.getOrDefault(false) }) { "The backup has invalid identifiers." }

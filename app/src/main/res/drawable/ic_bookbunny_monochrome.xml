@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Simple outline counterpart for Android's themed launcher icons. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="256" android:viewportHeight="256">
+    <path android:fillColor="@android:color/transparent" android:strokeColor="#000000"
+        android:strokeWidth="8" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M83,86 C57,64 50,18 64,12 C82,5 105,57 106,81 M150,81 C151,57 174,5 192,12 C206,18 199,64 173,86 M77,57 L87,76 M179,57 L169,76" />
+    <path android:fillColor="@android:color/transparent" android:strokeColor="#000000"
+        android:strokeWidth="8" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M59,147 C53,68 203,68 197,147 M70,121 C66,151 70,176 86,185 M186,121 C190,151 186,176 170,185 M67,114 C31,105 28,165 57,169 C68,170 73,162 73,142 C73,123 72,117 67,114 M189,114 C225,105 228,165 199,169 C188,170 183,162 183,142 C183,123 184,117 189,114 M92,139 Q102,129 112,139 M144,139 Q154,129 164,139 M124,156 L132,156 M128,159 Q119,174 111,163 M128,159 Q137,174 145,163" />
+    <path android:fillColor="@android:color/transparent" android:strokeColor="#000000"
+        android:strokeWidth="8" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M43,181 Q86,172 128,195 Q170,172 213,181 L204,235 Q164,230 128,244 Q92,230 52,235 Z M128,195 L128,244 M59,191 Q88,190 115,203 M197,191 Q168,190 141,203 M49,198 C23,186 20,225 49,226 M207,198 C233,186 236,225 207,226" />
+</vector>

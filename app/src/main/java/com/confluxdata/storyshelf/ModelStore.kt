@@ -34,7 +34,7 @@ class ModelStore(private val context: Context) {
     }
 
     suspend fun selectFolder(uri: Uri) = withContext(Dispatchers.IO) {
-        check(uri.authority == "com.android.externalstorage.documents") { "Choose a folder on this phone, such as Documents/StoryShelfModels, rather than a cloud folder." }
+        check(uri.authority == "com.android.externalstorage.documents") { "Choose a folder on this phone, such as Documents/BookBunnyModels, rather than a cloud folder." }
         context.contentResolver.takePersistableUriPermission(uri,
             Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
         val selected = SharedModelFolder(context.contentResolver, uri)

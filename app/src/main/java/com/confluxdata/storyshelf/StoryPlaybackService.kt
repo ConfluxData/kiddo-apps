@@ -88,7 +88,7 @@ class StoryPlaybackService : MediaSessionService() {
                                 val story = library.stories.firstOrNull { it.id == narration.storyId && it.revision == narration.revision && it.approved && it.complete }
                                     ?: error("This story is no longer eligible for playback. Open it from the bookshelf again.")
                                 MediaItem.Builder().setMediaId(item.mediaId).setUri(narration.file(index).toURI().toString())
-                                    .setMediaMetadata(MediaMetadata.Builder().setTitle(story.title).setArtist("StoryShelf · ${story.language.label}" + if (story.machineTranslated) " · Google automatic translation" else "")
+                                    .setMediaMetadata(MediaMetadata.Builder().setTitle(story.title).setArtist("${getString(R.string.app_name)} · ${story.language.label}" + if (story.machineTranslated) " · Google automatic translation" else "")
                                         .setExtras(Bundle().apply {
                                             putString("queue", item.mediaMetadata.extras?.getString("queue")?.take(80))
                                             putBoolean("machineTranslated", story.machineTranslated)

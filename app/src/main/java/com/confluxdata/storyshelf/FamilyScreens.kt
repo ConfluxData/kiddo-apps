@@ -12,6 +12,7 @@ import com.google.android.gms.common.api.ApiException
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -24,6 +25,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -31,6 +34,7 @@ import androidx.compose.ui.unit.sp
 
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable fun FamilyApp(family: FamilyViewModel, lab: StoryLabViewModel, narration: NarrationViewModel, drive: DriveViewModel) {
+    val appName = stringResource(R.string.app_name)
     val state by family.state.collectAsState()
     val engine by lab.state.collectAsState()
     val audio by narration.state.collectAsState()
@@ -119,7 +123,12 @@ import androidx.compose.ui.unit.sp
             topBar = { Column(Modifier.statusBarsPadding().padding(horizontal = 16.dp, vertical = 6.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     if (page !in listOf("bookshelf", "create", "settings")) TextButton(onClick = back) { Text("‹ Back") }
-                    Text("StoryShelf", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
+                    else {
+                        Image(painterResource(R.drawable.bookbunny_mascot), contentDescription = null, modifier = Modifier.size(36.dp))
+                        Spacer(Modifier.width(8.dp))
+                    }
+                    Text(appName, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                     selected?.let { child ->
                         FilledTonalButton(onClick = { profilePicker = true }, enabled = !busy,
                             colors = ButtonDefaults.filledTonalButtonColors(containerColor = storyAccent(child.avatar),
@@ -292,7 +301,7 @@ import androidx.compose.ui.unit.sp
                         }
                     }
                     page == "settings" -> {
-                        Heading("Settings", "Make StoryShelf comfortable for you")
+                        Heading("Settings", "Make $appName comfortable for you")
                         listOf("profiles" to "Profiles & age ranges", "models" to "Free story model", "storage" to "Storage & Google Drive",
                             "reading" to "Reading appearance", "voice" to "Voice & audio", "credits" to "Premium & credits", "about" to "Help & about").forEach { (route, title) ->
                             OutlinedButton(onClick = { page = route }, modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp)) {
@@ -352,10 +361,11 @@ import androidx.compose.ui.unit.sp
                         if (!audio.hasAudio && !audio.preparing && audio.error == null) Text("Open a story and tap Narrate to begin.")
                     }
                     else -> {
-                        Heading("StoryShelf", "Stories to read, listen to and keep together")
+                        Image(painterResource(R.drawable.bookbunny_mascot), contentDescription = null, modifier = Modifier.size(96.dp))
+                        Heading(appName, "Stories to read, listen to and keep together")
                         Text("Create an original adventure, or use Bring your story to paste one you have. Choose its language and save it to the selected profile's bookshelf.")
                         Text("Content checks are limited and do not guarantee that every story is suitable. This is a family prototype.", style = MaterialTheme.typography.bodySmall)
-                        Text("Version 0.13 · Android 16+ · Local model powered by llama.cpp and Qwen. Model files retain their Apache 2.0 licence.", style = MaterialTheme.typography.bodySmall)
+                        Text("Version 0.14 · Android 16+ · Local model powered by llama.cpp and Qwen. Model files retain their Apache 2.0 licence.", style = MaterialTheme.typography.bodySmall)
                     }
                 }
                 Spacer(Modifier.height(12.dp))
