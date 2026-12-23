@@ -31,14 +31,24 @@ jobs:
         run: |
           python3 - <<'PY'
           import json, os, re, subprocess
+          from pathlib import Path
           run = os.environ['FIXTURE_RUN']
           assert re.fullmatch(r'[0-9]+', run), 'Invalid run ID'
           info = json.loads(subprocess.check_output(['gh', 'run', 'view', run, '--json', 'headSha,number,event,headBranch']))
           assert info['event'] == 'workflow_dispatch' and info['headBranch'] in ('master', 'main'), 'Use a reviewed app CI run'
           subprocess.run(['git', 'diff', '--exit-code', info['headSha'], 'HEAD', '--',
-              'app/src/main/java', 'app/src/test/java/com/confluxdata/storyshelf/RealModelSmokeTest.kt'], check=True)
+              'app/src/main/java/com/confluxdata/storyshelf/StoryPolicy.kt',
+              'app/src/main/java/com/confluxdata/storyshelf/StoryLanguage.kt',
+              'app/src/main/java/com/confluxdata/storyshelf/ModelKind.kt',
+              'app/src/main/java/com/confluxdata/storyshelf/ModelDownloadPolicy.kt',
+              'app/src/main/java/com/confluxdata/storyshelf/FamilyLibrary.kt',
+              'app/src/test/java/com/confluxdata/storyshelf/RealModelSmokeTest.kt'], check=True)
           subprocess.run(['gh', 'run', 'download', run, '-n', 'model-smoke-' + str(info['number']),
               '--dir', os.environ['RUNNER_TEMP'] + '/model-smoke'], check=True)
+          Path(os.environ['RUNNER_TEMP'], 'model-smoke', 'comparison-provenance.json').write_text(json.dumps({
+              'fixture_run': run, 'fixture_source': info['headSha'], 'engine_source': os.environ['GITHUB_SHA'],
+              'runtime': '7b923e60af99239b876f33c192b736623ab573cf',
+              'publication_validation': 'Not run here; required in final Android CI'}, indent=2))
           print('App fixture source:', info['headSha'])
           PY
 

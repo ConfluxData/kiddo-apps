@@ -18,6 +18,12 @@ import hashlib, json, subprocess, sys, urllib.request
 from pathlib import Path
 root, executable = Path(sys.argv[1]), sys.argv[2]
 models = json.loads((root / 'models.json').read_text())
+cases = json.loads((root / 'cases.json').read_text())
+# Fixture artifacts can include old results. Never treat them as a new completion.
+(root / 'publication.txt').unlink(missing_ok=True)
+for case in cases:
+    for suffix in ('.result', '.stats.txt', '.story.txt'):
+        (root / (case['name'] + suffix)).unlink(missing_ok=True)
 for key, spec in models.items():
     path = root / (key + '.gguf')
     digest, count = hashlib.sha256(), 0
@@ -28,7 +34,6 @@ for key, spec in models.items():
             digest.update(block)
             target.write(block)
     assert count == spec['bytes'] and digest.hexdigest() == spec['sha256'], 'Model verification failed'
-cases = json.loads((root / 'cases.json').read_text())
 failed = []
 for case in cases:
     name = case['name']
@@ -42,10 +47,15 @@ for case in cases:
     except subprocess.TimeoutExpired:
         details = 'Host test exceeded 200 seconds and was terminated.\n'
         failed.append(name)
-    (root / (name + '.stats.txt')).write_text(details)
     output = root / (name + '.result')
     if output.is_file():
-        (root / (name + '.story.txt')).write_text(output.read_bytes()[1:].decode('utf-8'))
+        try:
+            (root / (name + '.story.txt')).write_text(output.read_bytes()[1:].decode('utf-8'))
+        except UnicodeDecodeError:
+            details += 'Malformed UTF-8 output; not a usable story.\n'
+            failed.append(name)
+            (root / (name + '.invalid.txt')).write_text(output.read_bytes()[1:].decode('utf-8', errors='replace'))
+    (root / (name + '.stats.txt')).write_text(details)
     print(name, details.strip(), flush=True)
 assert not failed, 'Real generation failed: ' + ', '.join(failed)
 PY

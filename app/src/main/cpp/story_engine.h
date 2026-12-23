@@ -83,6 +83,9 @@ inline std::string generate(const std::string &path, const std::string &system,
         auto cp = llama_context_default_params();
         cp.n_ctx = 4096;
         cp.n_seq_max = 1;
+        // Sampling reads only the final token's logits, including during prefill.
+        cp.n_outputs_max = 1;
+        cp.n_outputs_max_per_seq = 1;
         cp.n_batch = 1536;
         cp.n_ubatch = 128;
         cp.n_threads = cp.n_threads_batch = std::max(1u, std::min(4u, std::thread::hardware_concurrency()));
@@ -97,10 +100,10 @@ inline std::string generate(const std::string &path, const std::string &system,
         // Apply before truncating the candidate distribution. sample() accepts each
         // chosen token once, so the penalty history is updated without double-accepting.
         llama_sampler_chain_add(sampler.get(), llama_sampler_init_penalties(llama_vocab_n_tokens(vocab), 256,
-            qwen35 ? 1.0f : 1.12f, qwen35 ? 0.0f : 0.05f, qwen35 ? 2.0f : 0.0f));
+            qwen35 ? 1.0f : 1.12f, qwen35 ? 0.0f : 0.05f, 0.0f));
         llama_sampler_chain_add(sampler.get(), llama_sampler_init_top_k((qwen3 || qwen35) ? 20 : 40));
-        llama_sampler_chain_add(sampler.get(), llama_sampler_init_top_p(qwen35 ? 1.0f : (qwen3 ? 0.8f : 0.9f), 1));
-        llama_sampler_chain_add(sampler.get(), llama_sampler_init_temp(qwen35 ? 1.0f : 0.7f));
+        llama_sampler_chain_add(sampler.get(), llama_sampler_init_top_p((qwen3 || qwen35) ? 0.8f : 0.9f, 1));
+        llama_sampler_chain_add(sampler.get(), llama_sampler_init_temp(0.7f));
         llama_sampler_chain_add(sampler.get(), llama_sampler_init_dist(42));
         auto batch = llama_batch_get_one(tokens.data(), tokens.size());
         phase.store(2);

@@ -45,11 +45,11 @@ class LocalStoryGenerator(private val models: ModelStore) : StoryGenerator {
             StoryPolicy.ideaFor(idea, guidance).toByteArray(Charsets.UTF_8), maxTokens,
         )
         currentCoroutineContext().ensureActive()
-        check(result.isNotEmpty()) { "The model returned no story." }
-        val text = result.copyOfRange(1, result.size).toString(Charsets.UTF_8).trim()
+        val decoded = NativeStoryOutput.decode(result)
+        val text = decoded.text
         val problem = PublicationPolicy.issue("Story", text, StorySource.GENERATED, true,
             ChildProfile(id = guidance.profileId, name = "Fictional profile", ageFrom = guidance.ageFrom, ageTo = guidance.ageTo), guidance.language)
         check(problem == null) { problem ?: "Draft rejected." }
-        StoryDraft(text, result[0] == 0.toByte(), SystemClock.elapsedRealtime() - started, guidance)
+        StoryDraft(text, decoded.complete, SystemClock.elapsedRealtime() - started, guidance)
     }
 }
