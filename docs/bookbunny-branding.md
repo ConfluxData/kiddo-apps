@@ -14,7 +14,9 @@ The user chose **BookBunny** and requested a small, friendly rabbit reading an o
 
 ## Distribution and build names
 
-The user also authorized renaming the APK and related build labels. New deliveries use **bookbunny-debug.apk**, artifact **bookbunny-debug-&lt;run number&gt;**, workflow **BookBunny Android APK**, and Gradle root project **BookBunny**. Checksum/certificate/aapt steps all consume the renamed APK. Existing artifact URLs/names remain historical evidence; do not rewrite them. Package/signing/storage/Drive identifiers stay compatible. Version remains 0.14 because this follow-up changes build/distribution labels, not app features. New CI verification pending.
+The user also authorized renaming the APK and related build labels. New deliveries use **bookbunny-debug.apk**, artifact **bookbunny-debug-&lt;run number&gt;**, workflow **BookBunny Android APK**, and Gradle root project **BookBunny**. Checksum/certificate/aapt steps all consume the renamed APK. Existing artifact URLs/names remain historical evidence; do not rewrite them. Package/signing/storage/Drive identifiers stay compatible. Version remains 0.14 because this follow-up changes build/distribution labels, not app features.
+
+Verified source **`e7735133e344229e072cff2ecf9b679bc14a6648`** / [CI 51398427208](https://github.com/ConfluxData/kiddo-apps/actions/runs/51398427208): **SUCCESS**, job 4m34s, 92 JVM tests (zero failed/ignored), 10 native guards, lint zero errors/33 warnings, six O3 records. [Download bookbunny-debug-34](https://github.com/ConfluxData/kiddo-apps/actions/runs/51398427208/artifacts/17690436842), three-day retention. Its **bookbunny-debug.apk** is byte-identical to the verified APK-33 below: 66,850,530 bytes, SHA256 `635e4530e97c366b4223312f7051928e18284fa4403257c5c61218f92016b33f`. Renamed checksum entry, compiled label/version/package and stable EE signing certificate verified after download. Existing v0.14 installs need no reinstall for this naming-only delivery. Local copy: `output/apk/bookbunny-v0.14-run-51398427208/bookbunny-debug.apk`.
 
 ## Assets and generation
 
