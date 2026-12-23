@@ -1,5 +1,7 @@
 # v0.12 — Marathi generation and Drive snapshots
 
+Historical v0.12 implementation/evidence. The current v0.13 Marathi translation path, stable signing and Drive login diagnostics supersede the experimental model/setup limitations below; see [current investigation](marathi-login-fix.md) and [setup guide](google-drive-setup.md).
+
 Requested 2026-12-22. All Android builds/tests/lint run in GitHub Actions. Phone and real Google-account checks remain NOT RUN until performed.
 
 ## Marathi

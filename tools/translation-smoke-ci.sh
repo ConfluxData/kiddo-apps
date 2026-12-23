@@ -7,19 +7,27 @@ test -f "$model"
 sdkmanager 'emulator' 'system-images;android-36;google_apis;x86_64'
 # Build the emulator ABI before allocating RAM to the emulator. ARM dist/ is already preserved.
 ./gradlew --no-daemon --console=plain -PciTranslationCheck=true assembleDebug assembleDebugAndroidTest
-printf 'no\n' | avdmanager create avd --force --name storyshelf-translation --package 'system-images;android-36;google_apis;x86_64'
+export ANDROID_USER_HOME="$RUNNER_TEMP/storyshelf-android-home"
+export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+mkdir -p "$ANDROID_AVD_HOME"
+printf 'no\n' | avdmanager create avd --force --name storyshelf-translation \
+  --path "$ANDROID_AVD_HOME/storyshelf-translation.avd" --package 'system-images;android-36;google_apis;x86_64'
+test -f "$ANDROID_AVD_HOME/storyshelf-translation.ini"
+"$ANDROID_HOME/emulator/emulator" -list-avds
 test -e /dev/kvm
 sudo chmod 666 /dev/kvm
 adb="$ANDROID_HOME/platform-tools/adb"
 trap '"$adb" emu kill >/dev/null 2>&1 || true' EXIT
 "$ANDROID_HOME/emulator/emulator" -avd storyshelf-translation -no-window -no-audio -no-boot-anim \
   -no-snapshot -gpu swiftshader_indirect -memory 3072 -cores 2 > "$RUNNER_TEMP/emulator.log" 2>&1 &
-timeout 240 "$adb" wait-for-device
-for attempt in $(seq 1 90); do
-    if [[ "$("$adb" shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]; then break; fi
+emulator_pid=$!
+booted=false
+for attempt in $(seq 1 120); do
+    if ! kill -0 "$emulator_pid" 2>/dev/null; then cat "$RUNNER_TEMP/emulator.log"; exit 1; fi
+    if [[ "$(timeout 5 "$adb" -e shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)" == 1 ]]; then booted=true; break; fi
     sleep 2
 done
-test "$("$adb" shell getprop sys.boot_completed | tr -d '\r')" = 1
+if [[ "$booted" != true ]]; then cat "$RUNNER_TEMP/emulator.log"; exit 1; fi
 "$adb" shell input keyevent 82
 "$adb" push "$model" /data/local/tmp/storyshelf-test-model.gguf
 result=0
