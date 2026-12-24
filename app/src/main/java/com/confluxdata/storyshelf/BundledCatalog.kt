@@ -18,6 +18,8 @@ data class CatalogCollection(val id: String, val title: String, val subtitle: St
 /** Bundled text only: never downloads content, opens a URL or invokes a model. Edition 1 is immutable. */
 object BundledCatalog {
     val languages = listOf(StoryLanguage.ENGLISH, StoryLanguage.MARATHI)
+    fun shelfLanguage(tag: String, preferred: StoryLanguage) = languages.firstOrNull { it.tag == tag }
+        ?: preferred.takeIf { it in languages } ?: StoryLanguage.ENGLISH
     private const val RAMA = "Original BookBunny adaptation (2026), based on Valmiki's Ramayana, R. T. H. Griffith translation (1870–1874). A gentle abridgment; traditions have other versions."
     private const val MAHA = "Original BookBunny adaptation (2026), based on the Mahabharata, Kisari Mohan Ganguli translation (1883–1896), Volume 1. A gentle abridgment; traditions have other versions."
     private const val FABLE = "Original BookBunny adaptation (2026), based on Aesop's fables, George Fyler Townsend translation (1867)."

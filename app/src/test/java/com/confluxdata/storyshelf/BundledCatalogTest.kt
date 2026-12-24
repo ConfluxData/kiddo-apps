@@ -21,6 +21,10 @@ class BundledCatalogTest {
             }
         }
         assertTrue(BundledCatalog.collections.all { it.storyIds.all { id -> BundledCatalog.stories.any { story -> story.id == id } } })
+        // A Hindi/private player route must never pass an unsupported edition into the shelf.
+        assertEquals(StoryLanguage.MARATHI, BundledCatalog.shelfLanguage("hi", StoryLanguage.MARATHI))
+        assertEquals(StoryLanguage.ENGLISH, BundledCatalog.shelfLanguage("unknown", StoryLanguage.HINDI))
+        assertEquals(StoryLanguage.MARATHI, BundledCatalog.shelfLanguage("mr", StoryLanguage.ENGLISH))
     }
     @Test fun savingAndReopeningPreservesRevisionProgressAndOtherProfile() {
         val base = library(); val first = base.profiles[0].id; val second = base.profiles[1].id

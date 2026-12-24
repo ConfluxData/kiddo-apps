@@ -94,7 +94,7 @@ import androidx.compose.ui.unit.sp
     val selected = state.library.profiles.firstOrNull { it.id == state.selectedProfile }
     val story = state.library.stories.firstOrNull { it.id == storyId && it.profileId == selected?.id }
     val busy = state.saving || engine.busy
-    val catalogLanguage = StoryLanguage.fromTag(catalogLanguageTag)
+    val catalogLanguage = BundledCatalog.shelfLanguage(catalogLanguageTag, state.library.catalogLanguage)
     val openStory: (SavedStory) -> Unit = {
         storyId = it.id; readingGroup = null; readingEntry = null
         if (it.source == StorySource.BUNDLED && BundledCatalog.matches(it)) {
@@ -428,7 +428,8 @@ import androidx.compose.ui.unit.sp
                     page == "player" -> {
                         StoryRadioScreen(audio, narration, state.library, { enabled -> family.autoplay(enabled); narration.autoplay(enabled) }) { item ->
                             if (item.profileId == selected?.id) {
-                                storyId = item.id; catalogStoryId = item.catalogId; catalogLanguageTag = item.language.tag
+                                storyId = item.id; catalogStoryId = item.catalogId
+                                if (item.source == StorySource.BUNDLED) catalogLanguageTag = item.language.tag
                                 readingGroup = null; readingEntry = null; page = "reader"
                             }
                         }
