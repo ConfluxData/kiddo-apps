@@ -1,7 +1,14 @@
 {
   "seriesId": "ramayana-selected-stories-season-1",
   "batch": "three-pilot-review-1",
-  "status": "editorial-draft-not-published",
+  "status": "published-pilot-edition-1",
+  "publishedApk": {
+    "version": "0.16-debug",
+    "sourceCommit": "0ce644385cb8d6f77b31212ca2a8821544a688a6",
+    "ciRun": "https://github.com/ConfluxData/kiddo-apps/actions/runs/51588569830",
+    "artifactId": 17769678622,
+    "catalogIds": ["rama-long-bow-v1", "rama-long-jatayu-v1", "rama-long-ring-v1"]
+  },
   "created": "2026-12-24",
   "language": "en",
   "audience": { "from": 6, "to": 10, "status": "working-editorial-target-not-final-app-routing" },
@@ -71,6 +78,6 @@
     "independentLanguageReview": "pending",
     "marathiEdition": "not-written-in-this-English-pilot-batch",
     "phoneVoiceTimingAndPronunciation": "not-run",
-    "appPublicationAndIntegration": "not-performed"
+    "appPublicationAndIntegration": "BookBunny v0.16 APK published after CI 51588569830; actual phone checks remain not run"
   }
 }

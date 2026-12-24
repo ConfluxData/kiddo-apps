@@ -80,14 +80,14 @@ footer{max-width:740px;padding:1rem 1.2rem 3rem;margin:auto;font-size:.85rem;col
 @media(max-width:700px){nav{grid-template-columns:1fr}.card{padding:1.1rem}.intro{padding-top:1.5rem}.story-body{line-height:1.75}article{padding-top:1.8rem}}
 @media print{nav,.toolbar,.topbar,.back{display:none}body{background:white;color:black}article{break-before:page;max-width:none}.story-body{font-size:12pt;line-height:1.5}.editorial,.content-note{background:white}}
 </style></head><body>
-<div class="topbar"><span class="brand">BookBunny</span><span class="badge">Editorial drafts · 3 pilots</span></div>
+<div class="topbar"><span class="brand">BookBunny</span><span class="badge">3 English pilots</span></div>
 <main><section class="intro" id="contents"><span class="episode">Ramayana · Selected stories</span>
 <h1>A world to step into.</h1><p>Three story pilots with glimpses of city streets, village paths, forest homes and a garden beside the sea.</p>
-<p>English first, for a working audience of ages 6–10. These are drafts for review; the four-to-five-minute target still needs phone narration timing.</p></section>
+<p>English first, for a working audience of ages 6–10. The four-to-five-minute target still needs phone narration timing.</p></section>
 <nav aria-label="Choose a pilot story">__CARDS__</nav>
 <p class="review-note">The dialogue and everyday-life details are imaginative adaptations of the story world, not verified reconstructions of ancient towns or villages. Each story has source and adaptation notes below it.</p>
 <div class="toolbar" id="text-controls" hidden><span>Reading size</span><button type="button" id="smaller" aria-label="Decrease reading text size">A−</button><button type="button" id="larger" aria-label="Increase reading text size">A+</button></div>
-__ARTICLES__</main><footer>Local reading preview. No audio, model, account or network connection is required. Marathi editions and app publication are pending.</footer>
+__ARTICLES__</main><footer>Local reading preview. No audio, model, account or network connection is required. These English stories are included in BookBunny v0.16; Marathi editions are pending.</footer>
 <script>
 let size=1.16;
 document.getElementById('text-controls').hidden=false;

@@ -1,6 +1,6 @@
 # Ramayana: three editorial pilots
 
-Three original English drafts for the proposed 30-episode BookBunny series. Working audience: ages 6–10. Episodes 4, 15 and 24 test a joyful spectacle, sensitive loss and a tense conversation respectively. They are deliberately non-consecutive pilots; the intervening episodes have not been written here.
+Three original English pilot editions for the proposed 30-episode BookBunny series, now included in the [v0.16 APK](../../../docs/ramayana-pilots-apk.md) for ages 6+. Working editorial audience: ages 6–10. Episodes 4, 15 and 24 test a joyful spectacle, sensitive loss and a tense conversation respectively. They are deliberately non-consecutive pilots; the intervening episodes have not been written here. Published wording is immutable: future revisions need new catalog identities.
 
 | Episode | Manuscript | Setting |
 |---|---|---|
@@ -10,7 +10,7 @@ Three original English drafts for the proposed 30-episode BookBunny series. Work
 
 The user's 2026-12-24 direction adds occasional glimpses of cities, villages and the broader environment. They should be woven into movement, sound, tasks and character attention, rather than separate history lectures. Do not assert that an imaginative detail is a verified archaeological fact. No fixed date, exact urban plan or claim that all communities lived identically is supplied.
 
-The [manifest](manifest.json) records the historical edition, individual canto references, invented framing, abridgments, content notes and pending checks. It uses new **draft** identities; none is an app publication/eligibility record. No current bundled edition-1 text, saved story, profile, Drive data or audio has been replaced.
+The [manifest](manifest.json) records the historical edition, individual canto references, invented framing, abridgments, content notes and pending checks. It retains the original manuscript draft identities and links the three separate published catalog IDs; it is not trusted playback eligibility metadata. No older bundled edition-1 text, saved story, profile, Drive data or audio has been replaced.
 
 ## Local reading preview
 
@@ -28,7 +28,7 @@ Target: 240–300 seconds at 1×. Approximately 600 English words is a planning 
 
 Manually compared the pilot's core beats with the cited historical passages; original dialogue, physical staging and everyday-life detail are listed as inventions. Independent literary/language/age review, child-interest feedback, release-territory rights/credits check and physical-phone voice timing remain pending. Jatayu's death requires particular audience review. The ancient marriage arrangement is story context, not an instruction for modern children.
 
-Marathi is not yet written in this English pilot batch. No APK integration, Android compilation/CI, provider call, narration recording or paid resource was performed. The remaining 27 scripts and long-series incremental audio preparation are subsequent work.
+Marathi is not yet written in this English pilot batch. APK integration/build/native checks completed exclusively in [GitHub CI](../../../docs/ramayana-pilots-apk.md); no local Android tooling, provider call, narration recording or paid resource was used. Actual phone narration remains unmeasured. The remaining 27 scripts and full-series bounded look-ahead/cache management are subsequent work; v0.16 improves incremental startup only.
 
 ## Applying setting detail across the eventual series
 
