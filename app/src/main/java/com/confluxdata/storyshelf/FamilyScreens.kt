@@ -441,7 +441,7 @@ import androidx.compose.ui.unit.sp
                         Heading(appName, "Stories to read, listen to and keep together")
                         Text("Explore included stories, read at your own pace or listen to a collection. Create an original adventure with an optional local model, or use Bring your story. Each profile keeps its own bookshelf.")
                         Text("Content checks are limited and do not guarantee that every story is suitable. This is a family prototype.", style = MaterialTheme.typography.bodySmall)
-                        Text("Version 0.15 · Android 16+ · Includes original BookBunny starter editions in English and Marathi. Story credits are on each included story. Optional local model powered by llama.cpp and Qwen; model files retain their Apache 2.0 licence.", style = MaterialTheme.typography.bodySmall)
+                        Text("Version 0.16 · Android 16+ · Includes English and Marathi starter editions, plus three longer Ramayana stories in English. Story credits are on each included story. Optional local model powered by llama.cpp and Qwen; model files retain their Apache 2.0 licence.", style = MaterialTheme.typography.bodySmall)
                     }
                 }
                 Spacer(Modifier.height(12.dp))
