@@ -32,6 +32,7 @@ if [[ "$booted" != true ]]; then cat "$RUNNER_TEMP/emulator.log"; exit 1; fi
 "$adb" push "$model" /data/local/tmp/storyshelf-test-model.gguf
 result=0
 ./gradlew --no-daemon --console=plain -PciTranslationCheck=true \
+  -Pandroid.testInstrumentationRunnerArguments.class=com.confluxdata.storyshelf.MarathiOfflineTest \
   -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true connectedDebugAndroidTest || result=$?
 mkdir -p translation-evidence
 "$adb" exec-out run-as com.confluxdata.storyshelf cat files/translation-smoke.json > translation-evidence/translation-smoke.json

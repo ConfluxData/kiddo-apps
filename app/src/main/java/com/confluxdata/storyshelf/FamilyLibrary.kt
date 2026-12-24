@@ -27,6 +27,7 @@ data class FamilyLibrary(
     val fontSize: Int = 22, val appearance: String = "Sepia",
     val groups: List<StoryGroup> = emptyList(),
     val readerFont: String = "Book serif", val readerSpacing: String = "Comfortable",
+    val catalogLanguage: StoryLanguage = StoryLanguage.ENGLISH, val autoplay: Boolean = true,
 ) {
     fun checked(): FamilyLibrary {
         require(profiles.size <= 3) { "A family can have up to three profiles." }
@@ -37,6 +38,7 @@ data class FamilyLibrary(
             (it.ageFrom != null && it.ageTo != null && it.ageFrom in 1..17 && it.ageTo in it.ageFrom..17) })
         require(fontSize in 16..32 && appearance in listOf("Light", "Sepia", "Dark"))
         require(readerFont in listOf("Book serif", "Simple sans serif") && readerSpacing in listOf("Compact", "Comfortable", "Roomy"))
+        require(catalogLanguage in BundledCatalog.languages)
         require(stories.all { s -> profiles.any { it.id == s.profileId } && s.title.length in 1..100 &&
             s.text.length in 1..1_000_000 && s.position in 0..s.text.length && s.revision > 0 && (!s.approved || s.complete) &&
             ((s.source == StorySource.BUNDLED && !s.catalogId.isNullOrBlank()) || (s.source != StorySource.BUNDLED && s.catalogId == null)) })
@@ -88,7 +90,8 @@ data class FamilyLibrary(
             machineTranslated = existing.machineTranslated || machineTranslated)
         return copy(stories = if (existing == null) stories + saved else stories.map { if (it.id == id) saved else it }).checked()
     }
-    fun shelf(profile: String) = stories.filter { it.profileId == profile && it.approved && it.complete }
+    fun shelf(profile: String) = stories.filter { story -> story.profileId == profile && story.approved && story.complete &&
+        (story.source != StorySource.BUNDLED || profiles.firstOrNull { it.id == profile }?.let { BundledCatalog.eligible(story, it) } == true) }
     fun saveDraft(profile: String, title: String, text: String, complete: Boolean): FamilyLibrary =
         copy(stories = stories + SavedStory(profileId = profile, title = title.trim(), text = text, complete = complete)).checked()
     fun importStory(profile: String, title: String, rawText: String, englishConfirmed: Boolean): FamilyLibrary {
@@ -105,6 +108,7 @@ data class FamilyLibrary(
     }).checked()
     fun approve(id: String): FamilyLibrary {
         val story = stories.first { it.id == id }
+        if (story.source == StorySource.BUNDLED) require(BundledCatalog.eligible(story, profiles.first { it.id == story.profileId })) { "The bundled edition or age range doesn't match." }
         require(story.complete) { "An unfinished draft cannot be approved." }
         val issue = if (story.source == StorySource.PASTED) StoryPolicy.validatePasted(story.title, story.text)
             else StoryPolicy.validateDraft(story.text) ?: StoryPolicy.validateIdea(story.title)

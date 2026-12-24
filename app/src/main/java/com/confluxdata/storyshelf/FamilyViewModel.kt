@@ -100,6 +100,8 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
     fun progress(id: String, offset: Int) = update(allowQueued = true) { it.progress(id, offset) }
     fun appearance(size: Int, theme: String) = update { it.copy(fontSize = size.coerceIn(16, 32), appearance = theme).checked() }
     fun readerStyle(font: String, spacing: String) = update { it.copy(readerFont = font, readerSpacing = spacing).checked() }
+    fun catalogLanguage(language: StoryLanguage) = update(allowQueued = true) { it.copy(catalogLanguage = language).checked() }
+    fun autoplay(enabled: Boolean) = update(allowQueued = true) { it.copy(autoplay = enabled).checked() }
     fun createGroup(profile: String, title: String, kind: GroupKind) = update { it.createGroup(profile, title, kind) }
     fun deleteGroup(id: String) = update { it.deleteGroup(id) }
     fun addToGroup(group: String, story: String) = update { it.addToGroup(group, story) }

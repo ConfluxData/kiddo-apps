@@ -22,7 +22,7 @@ Ten distinct texts, each newly written in English and Marathi (20 editions). The
 | Rama Comes Home | Same translation, return to Ayodhya/Bharata welcome; no unsupported lamps-as-source claim |
 | Arjuna Learns to Focus | Ganguli's 1883–1896 Mahabharata, Adi Parva CXXXIV–CXXXV; wooden bird's **head**, not an asserted eye-only source detail |
 | Bhima Meets Hanuman | Ganguli, Vana Parva forest/tail/recognition episode |
-| Ganapati's Whole World | Traditional world-circuit motif documented in Wilkins's 1882 Hindu Mythology, Kartikeya chapter, pp. 280–282; family-focused abridgment omits the marriage contest/aftermath |
+| Ganapati's Whole World | Imaginative family retelling inspired by traditional folklore; Wilkins's 1882 Hindu Mythology, Kartikeya chapter, pp. 280–282 documents the world-circuit challenge but not our family dialogue/ending. Not presented as a literal scripture translation; omits the marriage contest/aftermath |
 | The Crow and the Pitcher; The Hare and the Tortoise | Aesop, George Fyler Townsend's 1867 Three Hundred Aesop's Fables |
 | Little Rabbit's Good Night; Duck's Little Puddle | Original BookBunny animal mini-stories, 2026 |
 
@@ -30,7 +30,7 @@ Historical sources: [Griffith](https://www.gutenberg.org/ebooks/24869), [Ganguli
 
 ## Storage, migration and eligibility
 
-`LibraryCodec` schema 6 adds explicit `BUNDLED` provenance/nullable `catalogId`, and reads schemas 1–5 without publishing old drafts or discarding personal data. Catalog edition 1 is immutable; UUIDs include profile, language and edition. New editions must have new identities. No catalog copy is written merely by browsing. Collection/Radio queues and copies are persisted atomically through `FamilyViewModel` and the existing private store. Only selected/read stories are copied, not the entire catalog at launch.
+`LibraryCodec` schema 6 adds explicit `BUNDLED` provenance/nullable `catalogId`, catalog-language and autoplay preferences, and reads schemas 1–5 without publishing old drafts or discarding personal data. Preferences persist locally and participate in consented Drive snapshots. Catalog edition 1 is immutable; UUIDs include profile, language and edition. New editions must have new identities. No catalog copy is written merely by browsing. Collection/Radio queues and copies are persisted atomically through `FamilyViewModel` and the existing private store. Only selected/read stories are copied, not the entire catalog at launch.
 
 Drive snapshots retain selected catalog text, IDs, language, queues and progress with the existing consent/restore flow. Restore increments revisions and rechecks content plus exact bundled identity/text and profile age; unknown/altered copies stay preserved but unavailable. Age edits hold unsuitable copies back; explicitly opening an eligible exact copy later re-screens and increments its revision. Model files, credentials, grants and cached audio are excluded as before. Existing snapshots remain readable; **older APKs cannot open schema 6**. Update in place with the same package/key; do not uninstall to update.
 

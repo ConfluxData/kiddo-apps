@@ -79,12 +79,16 @@ class NarrationViewModel(application: Application) : AndroidViewModel(applicatio
         listOf(StoryEntry(id = story.id, storyId = story.id) to story))
     fun narrateGroup(library: FamilyLibrary, group: StoryGroup) = start(library, group.profileId, group.id, library.resolve(group.id))
     private fun start(library: FamilyLibrary, profile: String, queue: String, entries: List<Pair<StoryEntry, SavedStory>>) {
-        val player = controller ?: return
+        val player = controller ?: run {
+            mutable.value = mutable.value.copy(error = "The audio player isn't connected yet. Try Listen again in a moment, or reopen BookBunny.")
+            return
+        }
         if (task?.isActive == true || AudioGate.editing) return
         if (entries.isEmpty() || entries.any { (_, story) -> library.shelf(profile).none { it.id == story.id && it.revision == story.revision } }) {
             mutable.value = mutable.value.copy(error = "This queue has no stories ready to narrate."); return
         }
         player.pause()
+        autoplay(library.autoplay)
         val epoch = AudioGate.epoch
         mutable.value = mutable.value.copy(preparing = true, error = null, status = "Checking matching offline voices…")
         task = viewModelScope.launch {

@@ -29,6 +29,8 @@ object LibraryCodec {
                     if (g.isNull("readingEntry")) null else g.getString("readingEntry"))
             }, readerFont = if (version < 4) "Book serif" else root.getString("readerFont"),
             readerSpacing = if (version < 4) "Comfortable" else root.getString("readerSpacing"),
+            catalogLanguage = if (version < 6) StoryLanguage.ENGLISH else StoryLanguage.fromTag(root.optString("catalogLanguage", "en")),
+            autoplay = if (version < 6) true else root.optBoolean("autoplay", true),
         ).checked()
     }
     fun encode(library: FamilyLibrary): ByteArray {
@@ -48,6 +50,7 @@ object LibraryCodec {
             })) } }
         return JSONObject().put("schema", 6).put("profiles", profiles).put("stories", stories).put("groups", groups)
             .put("readerFont", library.readerFont).put("readerSpacing", library.readerSpacing)
+            .put("catalogLanguage", library.catalogLanguage.tag).put("autoplay", library.autoplay)
             .put("fontSize", library.fontSize).put("appearance", library.appearance).toString().toByteArray(Charsets.UTF_8)
     }
 }

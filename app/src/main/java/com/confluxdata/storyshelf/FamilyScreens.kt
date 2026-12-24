@@ -72,6 +72,10 @@ import androidx.compose.ui.unit.sp
     var catalogLanguageTag by rememberSaveable { mutableStateOf("en") }
     var catalogCollectionId by rememberSaveable { mutableStateOf<String?>(null) }
     var catalogStoryId by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(state.ready, state.library.catalogLanguage) {
+        if (state.ready) catalogLanguageTag = state.library.catalogLanguage.tag
+    }
+    val changeCatalogLanguage: (StoryLanguage) -> Unit = { catalogLanguageTag = it.tag; family.catalogLanguage(it) }
     var createTab by rememberSaveable { mutableStateOf("Generate") }
     var profilePicker by remember { mutableStateOf(false) }
     var profileEditor by remember { mutableStateOf(false) }
@@ -170,9 +174,10 @@ import androidx.compose.ui.unit.sp
                         maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                     selected?.let { child ->
                         FilledTonalButton(onClick = { profilePicker = true }, enabled = !busy,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                             colors = ButtonDefaults.filledTonalButtonColors(containerColor = storyAccent(child.avatar),
                                 contentColor = MaterialTheme.colorScheme.onSecondaryContainer)) {
-                            Text("${child.name} ▾", maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 110.dp))
+                            Text("${child.name} ▾", maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 90.dp))
                         }
                     } ?: TextButton(onClick = needProfile, enabled = !busy) { Text("Add profile") }
                 }
@@ -223,7 +228,7 @@ import androidx.compose.ui.unit.sp
                     page == "bookshelf" -> {
                         TwoTabs(shelfTab, listOf("Explore stories", "My saved stories")) { shelfTab = it }
                         if (shelfTab == "Explore stories") ExploreBookshelf(selected, catalogLanguage,
-                            { catalogLanguageTag = it.tag }, { catalogCollectionId = it; page = "catalog-collection" },
+                            changeCatalogLanguage, { catalogCollectionId = it; page = "catalog-collection" },
                             { catalogCollectionId = null; openCatalog(it) }, { collectionAction("radio", true) }, busy || audio.preparing)
                         else if (selected == null) PaperCard("A bookshelf of your own") {
                             Text("Add a profile to save stories and keep your place. Up to three profiles, each with its own bookshelf.")
@@ -272,7 +277,7 @@ import androidx.compose.ui.unit.sp
                         val isSaved = selected != null && available.isNotEmpty() && available.all { item ->
                             state.library.shelf(selected.id).any { it.id == item.savedId(selected.id, catalogLanguage) }
                         }
-                        CatalogCollectionScreen(collection, selected, catalogLanguage, { catalogLanguageTag = it.tag }, openCatalog,
+                        CatalogCollectionScreen(collection, selected, catalogLanguage, changeCatalogLanguage, openCatalog,
                             { collectionAction(collection.id, true) }, { collectionAction(collection.id, false) }, busy || audio.preparing, isSaved)
                     }
                     page == "catalog-story" && catalogStoryId != null -> {
@@ -417,11 +422,11 @@ import androidx.compose.ui.unit.sp
                     }
                     page == "credits" -> {
                         Heading("Premium & credits", "Free stories stay on this phone")
-                        PaperCard("Free") { Text("Local generation after model setup. No premium credits are spent.") }
+                        PaperCard("Free") { Text("Included stories to read or listen to, plus optional local generation after model setup. No premium credits are spent.") }
                         PaperCard("Premium · planned") { Text("Provider connection, credit allowance and pricing are not configured. No purchases or API calls are enabled.") }
                     }
                     page == "player" -> {
-                        StoryRadioScreen(audio, narration, state.library) { item ->
+                        StoryRadioScreen(audio, narration, state.library, { enabled -> family.autoplay(enabled); narration.autoplay(enabled) }) { item ->
                             if (item.profileId == selected?.id) {
                                 storyId = item.id; catalogStoryId = item.catalogId; catalogLanguageTag = item.language.tag
                                 readingGroup = null; readingEntry = null; page = "reader"
@@ -431,7 +436,7 @@ import androidx.compose.ui.unit.sp
                     else -> {
                         Image(painterResource(R.drawable.bookbunny_mascot), contentDescription = null, modifier = Modifier.size(96.dp))
                         Heading(appName, "Stories to read, listen to and keep together")
-                        Text("Create an original adventure, or use Bring your story to paste one you have. Choose its language and save it to the selected profile's bookshelf.")
+                        Text("Explore included stories, read at your own pace or listen to a collection. Create an original adventure with an optional local model, or use Bring your story. Each profile keeps its own bookshelf.")
                         Text("Content checks are limited and do not guarantee that every story is suitable. This is a family prototype.", style = MaterialTheme.typography.bodySmall)
                         Text("Version 0.15 · Android 16+ · Includes original BookBunny starter editions in English and Marathi. Story credits are on each included story. Optional local model powered by llama.cpp and Qwen; model files retain their Apache 2.0 licence.", style = MaterialTheme.typography.bodySmall)
                     }
@@ -478,7 +483,7 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
 }
 @Composable internal fun TwoTabs(selected: String, values: List<String>, change: (String) -> Unit) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { values.forEach { value ->
-        FilterChip(selected = selected == value, onClick = { change(value) }, label = { Text(value) }, modifier = Modifier.weight(1f))
+        FilterChip(selected = selected == value, onClick = { change(value) }, label = { Text(value) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp))
     } }
 }
 @Composable internal fun ChoiceField(label: String, selected: String, values: List<String>, enabled: Boolean = true, change: (String) -> Unit) {

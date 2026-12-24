@@ -49,7 +49,7 @@ class BundledCatalogTest {
         assertEquals(10, saved.resolve(group.id).size)
         assertEquals(10, group.entries.map { it.storyId }.distinct().size)
         val resume = ListeningResume(group.id, group.entries[3].id, 1, 2000)
-        val snapshot = DriveSnapshot(saved, TokenSize.MEDIUM, listOf(resume))
+        val snapshot = DriveSnapshot(saved.copy(catalogLanguage = StoryLanguage.MARATHI, autoplay = false), TokenSize.MEDIUM, listOf(resume))
         assertEquals(snapshot, DriveSnapshotCodec.decode(DriveSnapshotCodec.encode(snapshot)))
         assertEquals(saved, BundledCatalog.saveCollection(saved, profile, "radio", StoryLanguage.ENGLISH))
         assertTrue(saved.shelf(base.profiles[1].id).isEmpty())
@@ -68,6 +68,8 @@ class BundledCatalogTest {
         val base = library(); val id = base.profiles[0].id
         val saved = BundledCatalog.save(base, id, listOf("maha-aim"), StoryLanguage.ENGLISH)
         val altered = saved.copy(stories = saved.stories.map { it.copy(text = it.text + " Another ending.") })
+        assertTrue(altered.shelf(id).isEmpty())
+        assertThrows(IllegalArgumentException::class.java) { altered.approve(altered.stories.single().id) }
         val restored = DriveSnapshotCodec.forRestore(DriveSnapshot(altered, TokenSize.MEDIUM), base).library
         assertFalse(restored.stories.single().approved)
         assertEquals(altered.stories.single().text, restored.stories.single().text)

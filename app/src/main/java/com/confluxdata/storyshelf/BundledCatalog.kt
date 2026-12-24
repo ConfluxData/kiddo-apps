@@ -161,7 +161,7 @@ object BundledCatalog {
                 पुढे जाताना जंगल तसेच दिसत होते. पण भीमाच्या मनात नवा विचार होता. एखाद्याकडे नुसते पाहून त्याच्याबद्दल सगळे समजत नाही. आपल्याला नेहमी काहीतरी शिकता येते.
             """.trimIndent())),
         CatalogStory("ganapati-world", "ganapati", 3,
-            "Original BookBunny adaptation (2026) of the traditional Ganapati and Kartikeya world-circuit episode, documented in W. J. Wilkins, Hindu Mythology (1882), Kartikeya chapter. Family-focused abridgment; other versions differ.",
+            "Original BookBunny family retelling (2026), inspired by traditional Ganapati folklore. W. J. Wilkins, Hindu Mythology (1882), Kartikeya chapter, documents the brothers' world-circuit challenge. Our family dialogue and gentle ending are imaginative, not a scripture translation; other versions differ.",
             "https://archive.org/details/hindumythologyve00wilk/page/280/mode/2up",
             CatalogEdition("Ganapati's Whole World", """
                 Ganapati and his brother Kartikeya were given a challenge: travel around the world. Kartikeya set off on his peacock. There were mountains and rivers to see!

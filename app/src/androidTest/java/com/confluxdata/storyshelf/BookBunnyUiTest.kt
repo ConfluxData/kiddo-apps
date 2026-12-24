@@ -3,6 +3,9 @@ package com.confluxdata.storyshelf
 import android.app.Activity
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.Rect
+import android.net.ConnectivityManager
+import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -33,14 +36,27 @@ class BookBunnyUiTest {
         error("UI timeout: $description. Visible: ${nodes().mapNotNull { it.text }.joinToString(" | ")}")
     }
     private fun visible(text: String) = nodes().any { it.text?.toString() == text }
+    private fun scrollDown() {
+        val bounds = Rect()
+        instrumentation.uiAutomation.rootInActiveWindow?.getBoundsInScreen(bounds)
+        if (bounds.isEmpty) return
+        val x = bounds.centerX()
+        val from = bounds.top + (bounds.height() * .72).toInt()
+        val to = bounds.top + (bounds.height() * .54).toInt()
+        ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand("input swipe $x $from $x $to 300")).use { it.readBytes() }
+        SystemClock.sleep(200)
+    }
     private fun click(text: String, occurrence: Int = 0) {
-        waitFor(text) { nodes().count { it.text?.toString() == text } > occurrence }
-        var node = nodes().filter { it.text?.toString() == text }[occurrence]
-        repeat(8) {
-            if (node.isClickable && node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return
-            node = node.parent ?: error("No clickable parent for $text")
+        waitFor("click $text") {
+            var node = nodes().filter { it.text?.toString() == text || it.contentDescription?.toString() == text }.getOrNull(occurrence)
+                ?: run { scrollDown(); return@waitFor false }
+            if (!node.isVisibleToUser) { node.performAction(AccessibilityNodeInfo.ACTION_SHOW_ON_SCREEN); return@waitFor false }
+            repeat(8) {
+                if (node.isClickable && node.isEnabled && node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return@waitFor true
+                node = node.parent ?: return@waitFor false
+            }
+            false
         }
-        error("No click action for $text")
     }
     private fun screenshot(name: String) {
         instrumentation.waitForIdleSync()
@@ -53,6 +69,7 @@ class BookBunnyUiTest {
     private fun finish(activity: Activity) { instrumentation.runOnMainSync { activity.finish() }; instrumentation.waitForIdleSync() }
 
     @Test(timeout = 180_000) fun freshCatalogBilingualReaderAndSavedProgressWorkWithoutModelSetup() {
+        assertNull("The UI check must run offline", context.getSystemService(ConnectivityManager::class.java).activeNetwork)
         LibraryStore(context).write(FamilyLibrary())
         var activity = launch()
         waitFor("fresh populated bookshelf") { visible("A world of stories") && visible("Start listening") }
@@ -70,7 +87,7 @@ class BookBunnyUiTest {
         activity = launch()
         waitFor("profile library") { visible("Hello, Fictional Mira") }
         screenshot("02-bookshelf")
-        click("See all ›", 0)
+        click("Open Ramayana collection")
         waitFor("Ramayana collection") { visible("Play all stories") }
         screenshot("03-collection")
         click("1. Rama and the Great Bow")

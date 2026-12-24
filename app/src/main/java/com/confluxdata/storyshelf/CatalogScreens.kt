@@ -14,6 +14,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -30,19 +32,22 @@ import androidx.compose.ui.unit.sp
 @Composable internal fun ExploreBookshelf(profile: ChildProfile?, language: StoryLanguage,
     changeLanguage: (StoryLanguage) -> Unit, collection: (String) -> Unit, story: (String) -> Unit,
     radio: () -> Unit, busy: Boolean) {
-    Heading(if (profile == null) "A world of stories" else "Hello, ${profile.name}", "Read a little. Imagine a lot.")
+    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Text(if (profile == null) "A world of stories" else "Hello, ${profile.name}", style = MaterialTheme.typography.headlineMedium)
+        Text("Read a little. Imagine a lot.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
     CatalogLanguage(language, changeLanguage)
     Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF176B63)), shape = RoundedCornerShape(26.dp)) {
-        Row(Modifier.fillMaxWidth().padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("STORY RADIO", color = Color(0xFFF4C95D), style = MaterialTheme.typography.labelMedium)
-                Text("One story.\nThen another.", color = Color.White, fontFamily = FontFamily.Serif, fontSize = 28.sp, lineHeight = 33.sp)
-                Text("A little queue of big adventures.", color = Color(0xFFE2F0E7), style = MaterialTheme.typography.bodySmall)
+                Text("One story.\nThen another.", color = Color.White, fontFamily = FontFamily.Serif, fontSize = 24.sp, lineHeight = 29.sp)
                 FilledTonalButton(onClick = radio, enabled = !busy, colors = ButtonDefaults.filledTonalButtonColors(containerColor = Color(0xFFF4C95D), contentColor = Color(0xFF243447))) {
                     Text("Start listening")
                 }
             }
-            Image(painterResource(R.drawable.bookbunny_mascot), contentDescription = null, modifier = Modifier.widthIn(max = 104.dp).weight(.55f))
+            Spacer(Modifier.width(8.dp))
+            Image(painterResource(R.drawable.bookbunny_mascot), contentDescription = null, modifier = Modifier.size(72.dp))
         }
     }
     Text("Included stories · no story model needed", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -70,7 +75,7 @@ import androidx.compose.ui.unit.sp
 @Composable private fun CollectionLane(collection: CatalogCollection, profile: ChildProfile?, language: StoryLanguage, open: () -> Unit, story: (String) -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(collection.title, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
-        TextButton(onClick = open) { Text("See all ›") }
+        TextButton(onClick = open, modifier = Modifier.semantics { contentDescription = "Open ${collection.title} collection" }) { Text("See all ›") }
     }
     val items = BundledCatalog.available(collection, profile)
     if (items.isEmpty()) {
@@ -154,7 +159,7 @@ import androidx.compose.ui.unit.sp
 }
 
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
-@Composable internal fun StoryRadioScreen(state: ListeningState, audio: NarrationViewModel, library: FamilyLibrary, read: (SavedStory) -> Unit) {
+@Composable internal fun StoryRadioScreen(state: ListeningState, audio: NarrationViewModel, library: FamilyLibrary, autoplay: (Boolean) -> Unit, read: (SavedStory) -> Unit) {
     Text("STORY RADIO", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
     val current = library.stories.firstOrNull { it.id == state.storyId && it.profileId == state.profileId }
     val art = current?.catalogId?.let { id -> BundledCatalog.stories.firstOrNull { it.id == id }?.art }
@@ -165,11 +170,11 @@ import androidx.compose.ui.unit.sp
     if (state.queue.isNotEmpty()) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) { Text("Autoplay", style = MaterialTheme.typography.titleMedium); Text("Continue to the next story", style = MaterialTheme.typography.bodySmall) }
-            Switch(checked = state.autoplay, onCheckedChange = audio::autoplay)
+            Switch(checked = library.autoplay, onCheckedChange = autoplay)
         }
         Text("Up next", style = MaterialTheme.typography.headlineMedium)
         state.queue.drop(state.queueIndex + 1).forEach { entry ->
-            OutlinedButton(onClick = { audio.selectEntry(entry.entryId) }, modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(onClick = { audio.selectEntry(entry.entryId) }, enabled = !state.preparing, modifier = Modifier.fillMaxWidth()) {
                 Text(entry.title, modifier = Modifier.weight(1f)); Text("›")
             }
         }
