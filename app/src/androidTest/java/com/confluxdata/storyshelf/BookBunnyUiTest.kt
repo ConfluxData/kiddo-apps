@@ -39,7 +39,7 @@ class BookBunnyUiTest {
     private fun shell(command: String) = ParcelFileDescriptor.AutoCloseInputStream(
         instrumentation.uiAutomation.executeShellCommand(command)).use { it.readBytes() }
     private fun settle() { instrumentation.waitForIdleSync(); SystemClock.sleep(250) }
-    private fun back() { shell("input keyevent 4"); settle() }
+    private fun back() { settle(); shell("input keyevent 4"); settle() }
     private fun scrollDown() {
         val bounds = Rect()
         instrumentation.uiAutomation.rootInActiveWindow?.getBoundsInScreen(bounds)
