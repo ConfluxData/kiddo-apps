@@ -31,6 +31,7 @@ class StoryPlaybackService : MediaSessionService() {
     private lateinit var session: MediaSession
     private val handler = Handler(Looper.getMainLooper())
     private var deadline = 0L
+    private var autoplay = true
     private val sleep = Runnable { player.pause(); deadline = 0; publishTimer(); saveResume() }
     private val stopAudio: () -> Unit = { saveResume(); player.stop(); player.clearMediaItems() }
     override fun onCreate() {
@@ -46,7 +47,7 @@ class StoryPlaybackService : MediaSessionService() {
             override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
                 if (controller.uid != applicationInfo.uid && !controller.isTrusted) return MediaSession.ConnectionResult.reject()
                 val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
-                if (controller.uid == applicationInfo.uid) commands.add(SessionCommand(SLEEP, Bundle.EMPTY))
+                if (controller.uid == applicationInfo.uid) commands.add(SessionCommand(SLEEP, Bundle.EMPTY)).add(SessionCommand(AUTOPLAY, Bundle.EMPTY))
                 val playerCommands = MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS.buildUpon()
                 if (controller.uid != applicationInfo.uid) {
                     playerCommands.remove(Player.COMMAND_CHANGE_MEDIA_ITEMS).remove(Player.COMMAND_SET_MEDIA_ITEM)
@@ -56,8 +57,13 @@ class StoryPlaybackService : MediaSessionService() {
             }
             override fun onCustomCommand(session: MediaSession, controller: MediaSession.ControllerInfo,
                 customCommand: SessionCommand, args: Bundle): ListenableFuture<SessionResult> {
-                if (controller.uid != applicationInfo.uid || customCommand.customAction != SLEEP)
+                if (controller.uid != applicationInfo.uid || customCommand.customAction !in listOf(SLEEP, AUTOPLAY))
                     return Futures.immediateFuture(SessionResult(SessionError.ERROR_PERMISSION_DENIED))
+                if (customCommand.customAction == AUTOPLAY) {
+                    autoplay = args.getBoolean("enabled", true)
+                    updateStoryBoundary(); publishTimer()
+                    return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+                }
                 val minutes = args.getInt("minutes")
                 if (minutes !in listOf(0, 5, 10, 20, 30)) return Futures.immediateFuture(SessionResult(SessionError.ERROR_BAD_VALUE))
                 handler.removeCallbacks(sleep)
@@ -78,6 +84,7 @@ class StoryPlaybackService : MediaSessionService() {
                         val verified = withContext(Dispatchers.IO) {
                             val library = LibraryStore(this@StoryPlaybackService).read()
                             val cache = NarrationCache(this@StoryPlaybackService)
+                            var queueProfile: String? = null
                             mediaItems.map { item ->
                                 val pieces = item.mediaId.split('/')
                                 require(pieces.size == 3)
@@ -87,10 +94,20 @@ class StoryPlaybackService : MediaSessionService() {
                                 require(index in narration.durations.indices)
                                 val story = library.stories.firstOrNull { it.id == narration.storyId && it.revision == narration.revision && it.approved && it.complete }
                                     ?: error("This story is no longer eligible for playback. Open it from the bookshelf again.")
+                                val profile = library.profiles.first { it.id == story.profileId }
+                                require(BundledCatalog.eligible(story, profile)) { "This bundled story isn't available for this profile." }
+                                require(queueProfile == null || queueProfile == story.profileId) { "Stories from different profiles cannot share a queue." }
+                                queueProfile = story.profileId
+                                val queue = item.mediaMetadata.extras?.getString("queue")?.take(80)
+                                require(DriveSnapshotCodec.validResume(library, ListeningResume(queue.orEmpty(), pieces[2], index, 0))) { "This queue no longer contains the story." }
+                                if (queue != story.id) require(library.groups.any { group -> group.id == queue && group.profileId == story.profileId && group.entries.any { it.id == pieces[2] && it.storyId == story.id } })
                                 MediaItem.Builder().setMediaId(item.mediaId).setUri(narration.file(index).toURI().toString())
                                     .setMediaMetadata(MediaMetadata.Builder().setTitle(story.title).setArtist("${getString(R.string.app_name)} · ${story.language.label}" + if (story.machineTranslated) " · Google automatic translation" else "")
                                         .setExtras(Bundle().apply {
-                                            putString("queue", item.mediaMetadata.extras?.getString("queue")?.take(80))
+                                            putString("queue", queue)
+                                            putString("story", story.id); putString("profile", story.profileId)
+                                            putLong("partDuration", narration.durations[index])
+                                            putBoolean("lastPart", index == narration.durations.lastIndex)
                                             putBoolean("machineTranslated", story.machineTranslated)
                                         }).build()).build()
                             }
@@ -110,7 +127,8 @@ class StoryPlaybackService : MediaSessionService() {
                 }
                 saveResume()
             }
-            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) { saveResume() }
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) { updateStoryBoundary(); saveResume() }
+            override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) { updateStoryBoundary() }
         })
         scope.launch { while (isActive) { delay(5000); saveResume() } }
     }
@@ -127,7 +145,10 @@ class StoryPlaybackService : MediaSessionService() {
             .putInt("$queue/part", item.mediaId.split('/').getOrNull(1)?.toIntOrNull() ?: 0)
             .putLong("$queue/position", player.currentPosition.coerceAtLeast(0)).apply()
     }
-    private fun publishTimer() { session.setSessionExtras(Bundle().apply { putLong("sleepDeadline", deadline) }) }
+    private fun updateStoryBoundary() {
+        player.pauseAtEndOfMediaItems = !autoplay && (player.currentMediaItem?.mediaMetadata?.extras?.getBoolean("lastPart", false) ?: false)
+    }
+    private fun publishTimer() { session.setSessionExtras(Bundle().apply { putLong("sleepDeadline", deadline); putBoolean("autoplay", autoplay) }) }
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? =
         if (controllerInfo.uid == applicationInfo.uid || controllerInfo.isTrusted) session else null
     override fun onTaskRemoved(rootIntent: Intent?) {
@@ -139,5 +160,5 @@ class StoryPlaybackService : MediaSessionService() {
         if (AudioGate.stopPlayback === stopAudio) AudioGate.stopPlayback = null
         scope.cancel(); player.release(); session.release(); super.onDestroy()
     }
-    companion object { const val SLEEP = "com.confluxdata.storyshelf.SLEEP" }
+    companion object { const val SLEEP = "com.confluxdata.storyshelf.SLEEP"; const val AUTOPLAY = "com.confluxdata.storyshelf.AUTOPLAY" }
 }

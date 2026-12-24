@@ -67,7 +67,11 @@ import androidx.compose.ui.unit.sp
     }
     var page by rememberSaveable { mutableStateOf("bookshelf") }
     var section by rememberSaveable { mutableStateOf("bookshelf") }
-    var shelfTab by rememberSaveable { mutableStateOf("Stories") }
+    var shelfTab by rememberSaveable { mutableStateOf("Explore stories") }
+    var savedTab by rememberSaveable { mutableStateOf("Stories") }
+    var catalogLanguageTag by rememberSaveable { mutableStateOf("en") }
+    var catalogCollectionId by rememberSaveable { mutableStateOf<String?>(null) }
+    var catalogStoryId by rememberSaveable { mutableStateOf<String?>(null) }
     var createTab by rememberSaveable { mutableStateOf("Generate") }
     var profilePicker by remember { mutableStateOf(false) }
     var profileEditor by remember { mutableStateOf(false) }
@@ -86,7 +90,35 @@ import androidx.compose.ui.unit.sp
     val selected = state.library.profiles.firstOrNull { it.id == state.selectedProfile }
     val story = state.library.stories.firstOrNull { it.id == storyId && it.profileId == selected?.id }
     val busy = state.saving || engine.busy
-    val openStory: (SavedStory) -> Unit = { storyId = it.id; readingGroup = null; readingEntry = null; page = "story" }
+    val catalogLanguage = StoryLanguage.fromTag(catalogLanguageTag)
+    val openStory: (SavedStory) -> Unit = {
+        storyId = it.id; readingGroup = null; readingEntry = null
+        if (it.source == StorySource.BUNDLED && BundledCatalog.matches(it)) {
+            catalogStoryId = it.catalogId; catalogLanguageTag = it.language.tag; page = "catalog-story"
+        } else page = "story"
+    }
+    val openCatalog: (String) -> Unit = { id ->
+        catalogStoryId = id; storyId = selected?.let { BundledCatalog.story(id).savedId(it.id, catalogLanguage) }
+        readingGroup = null; readingEntry = null; page = "catalog-story"
+    }
+    val needProfile: () -> Unit = { editProfile = selected?.id; profileEditor = true }
+    val catalogAction: (String) -> Unit = { action ->
+        val child = selected
+        val id = catalogStoryId
+        if (child == null || child.ageFrom == null) needProfile()
+        else if (id != null) family.saveCatalog(child.id, id, catalogLanguage) { item ->
+            storyId = item.id
+            if (action == "read") page = "reader"
+            else if (action == "listen") { narration.narrate(family.state.value.library, child.id, item); page = "player" }
+        }
+    }
+    val collectionAction: (String, Boolean) -> Unit = { id, play ->
+        val child = selected
+        if (child == null || child.ageFrom == null) needProfile()
+        else family.saveCatalogCollection(child.id, id, catalogLanguage) { library, group ->
+            if (play) { narration.narrateGroup(library, group); page = "player" }
+        }
+    }
     val saved: (String) -> Unit = { id -> storyId = id; section = "bookshelf"; page = "story"; editStoryId = null }
     LaunchedEffect(engine.draft?.id, state.ready) {
         val draft = engine.draft
@@ -100,9 +132,16 @@ import androidx.compose.ui.unit.sp
         family.readingGroup(group, entry.id); page = "reader"
     }
     val next = readingGroup?.let { state.library.resolve(it).dropWhile { pair -> pair.first.id != readingEntry }.drop(1).firstOrNull() }
+    val contentScroll = remember(page, catalogCollectionId, catalogStoryId, state.selectedProfile, shelfTab) { androidx.compose.foundation.ScrollState(0) }
     val back: () -> Unit = {
         family.clearError()
-        page = when (page) { "reader", "player" -> if (story != null) "story" else "bookshelf"
+        if (page == "reader" && story?.source == StorySource.BUNDLED) {
+            catalogStoryId = story.catalogId; catalogLanguageTag = story.language.tag
+        }
+        page = when (page) { "reader" -> if (story?.source == StorySource.BUNDLED) "catalog-story" else if (story != null) "story" else "bookshelf"
+            "player" -> "bookshelf"
+            "catalog-story" -> if (catalogCollectionId != null) "catalog-collection" else "bookshelf"
+            "catalog-collection" -> "bookshelf"
             "story", "collections" -> "bookshelf"
             "profiles", "models", "storage", "reading", "voice", "credits", "about" -> "settings"
             "drafts" -> "create"
@@ -118,7 +157,7 @@ import androidx.compose.ui.unit.sp
         else if (page == "reader" && story != null && story.approved && story.complete) {
             StoryTheme(dark = state.library.appearance == "Dark") { StoryReader(story, state.library, family::progress, family::appearance, back, state.error, audio, narration,
                 { narration.narrate(state.library, story.profileId, story) },
-                if (next == null) null else { { readingGroup?.let { openEntry(it, next.first, next.second) } } }, family::readerStyle) }
+                if (next == null) null else { { readingGroup?.let { openEntry(it, next.first, next.second) } } }, family::readerStyle, { page = "player" }) }
         } else Scaffold(
             topBar = { Column(Modifier.statusBarsPadding().padding(horizontal = 16.dp, vertical = 6.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -135,7 +174,7 @@ import androidx.compose.ui.unit.sp
                                 contentColor = MaterialTheme.colorScheme.onSecondaryContainer)) {
                             Text("${child.name} ▾", maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 110.dp))
                         }
-                    }
+                    } ?: TextButton(onClick = needProfile, enabled = !busy) { Text("Add profile") }
                 }
                 if (state.saving) LinearProgressIndicator(Modifier.fillMaxWidth())
                 if (engine.busy && page !in listOf("create", "models")) {
@@ -171,21 +210,30 @@ import androidx.compose.ui.unit.sp
                 }
             } },
         ) { inset ->
-            Column(Modifier.padding(inset).fillMaxSize().imePadding().verticalScroll(rememberScrollState())
+            Column(Modifier.padding(inset).fillMaxSize().imePadding().verticalScroll(contentScroll)
                 .padding(horizontal = 20.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 when {
-                    selected == null && page !in listOf("settings", "profiles", "storage", "models", "voice", "credits", "about", "reading") -> {
+                    selected == null && page !in listOf("bookshelf", "catalog-collection", "catalog-story", "player", "settings", "profiles", "storage", "models", "voice", "credits", "about", "reading") -> {
                         Heading("A little adventure starts here", "Create a profile and build a bookshelf of stories to read or listen to.")
                         StoryCover("A world of stories", 1)
                         Button(onClick = { editProfile = null; profileEditor = true }, modifier = Modifier.fillMaxWidth()) { Text("Create first profile") }
                         Text("Up to three profiles. Each has its own age range and bookshelf.")
                     }
-                    page == "bookshelf" && selected != null -> {
-                        Heading("Your bookshelf", "${selected.name} · ${selected.ageLabel}")
-                        TwoTabs(shelfTab, listOf("Stories", "Playlists")) { shelfTab = it }
-                        if (shelfTab == "Playlists") GroupScreen(state, selected, family, narration, audio, openEntry, GroupKind.PLAYLIST)
+                    page == "bookshelf" -> {
+                        TwoTabs(shelfTab, listOf("Explore stories", "My saved stories")) { shelfTab = it }
+                        if (shelfTab == "Explore stories") ExploreBookshelf(selected, catalogLanguage,
+                            { catalogLanguageTag = it.tag }, { catalogCollectionId = it; page = "catalog-collection" },
+                            { catalogCollectionId = null; openCatalog(it) }, { collectionAction("radio", true) }, busy || audio.preparing)
+                        else if (selected == null) PaperCard("A bookshelf of your own") {
+                            Text("Add a profile to save stories and keep your place. Up to three profiles, each with its own bookshelf.")
+                            Button(onClick = needProfile) { Text("Add profile") }
+                        }
                         else {
+                            Heading("${selected.name}'s bookshelf", selected.ageLabel)
+                            TwoTabs(savedTab, listOf("Stories", "Playlists")) { savedTab = it }
+                            if (savedTab == "Playlists") GroupScreen(state, selected, family, narration, audio, openEntry, GroupKind.PLAYLIST)
+                            else {
                             val stories = state.library.shelf(selected.id)
                             stories.firstOrNull { it.position > 0 }?.let { item -> PaperCard("Continue reading") {
                                 Text(item.title, style = MaterialTheme.typography.titleLarge)
@@ -205,7 +253,8 @@ import androidx.compose.ui.unit.sp
                                 row.forEach { item ->
                                     Card(onClick = { openStory(item) }, modifier = Modifier.weight(1f), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                            StoryCover(item.title, stories.indexOf(item) + selected.avatar)
+                                            item.catalogId?.let { id -> BundledCatalog.stories.firstOrNull { it.id == id } }?.let { catalog -> BookArtwork(catalog.art, height = 138.dp) }
+                                                ?: StoryCover(item.title, stories.indexOf(item) + selected.avatar)
                                             Text(item.title, style = MaterialTheme.typography.titleMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
                                             Text(item.language.label, style = MaterialTheme.typography.bodySmall)
                                             if (item.machineTranslated) TranslationAttribution(compact = true)
@@ -214,7 +263,24 @@ import androidx.compose.ui.unit.sp
                                 }
                                 if (row.size == 1) Spacer(Modifier.weight(1f))
                             } }
+                            }
                         }
+                    }
+                    page == "catalog-collection" && catalogCollectionId != null -> {
+                        val collection = BundledCatalog.collection(catalogCollectionId!!)
+                        val available = BundledCatalog.available(collection, selected)
+                        val isSaved = selected != null && available.isNotEmpty() && available.all { item ->
+                            state.library.shelf(selected.id).any { it.id == item.savedId(selected.id, catalogLanguage) }
+                        }
+                        CatalogCollectionScreen(collection, selected, catalogLanguage, { catalogLanguageTag = it.tag }, openCatalog,
+                            { collectionAction(collection.id, true) }, { collectionAction(collection.id, false) }, busy || audio.preparing, isSaved)
+                    }
+                    page == "catalog-story" && catalogStoryId != null -> {
+                        val item = BundledCatalog.story(catalogStoryId!!)
+                        val isSaved = selected != null && state.library.shelf(selected.id).any { it.id == item.savedId(selected.id, catalogLanguage) }
+                        CatalogStoryScreen(item, catalogLanguage, selected, isSaved, busy || audio.preparing,
+                            { catalogAction("read") }, { catalogAction("listen") }, { catalogAction("save") }, needProfile,
+                            { selected?.let { family.delete(item.savedId(it.id, catalogLanguage)) } })
                     }
                     page == "story" && story != null -> {
                         StoryCover(story.title, selected?.avatar ?: 0)
@@ -233,7 +299,7 @@ import androidx.compose.ui.unit.sp
                                     groups.forEach { group -> TextButton(onClick = { family.addToGroup(group.id, story.id); addGroup = false }, enabled = !state.saving) { Text(group.title) } }
                                 } }, confirmButton = { TextButton(onClick = { addGroup = false }) { Text("Close") } })
                         } else Text("This saved draft is unavailable for reading or narration. Complete or replace the text and save it to run the content checks.")
-                        OutlinedButton(onClick = { editStoryId = story.id; section = "create"; createTab = "Bring your story"; page = "create" }) { Text("Edit story") }
+                        if (story.source != StorySource.BUNDLED) OutlinedButton(onClick = { editStoryId = story.id; section = "create"; createTab = "Bring your story"; page = "create" }) { Text("Edit story") }
                         var deleting by remember { mutableStateOf(false) }
                         TextButton(onClick = { deleting = true }, enabled = !state.saving) { Text("Delete story") }
                         if (deleting) ConfirmDelete("Delete this story?", "Its text, reading progress and playlist references will be removed.", { deleting = false }) {
@@ -355,17 +421,19 @@ import androidx.compose.ui.unit.sp
                         PaperCard("Premium · planned") { Text("Provider connection, credit allowance and pricing are not configured. No purchases or API calls are enabled.") }
                     }
                     page == "player" -> {
-                        Heading("Story time", "Offline narration")
-                        StoryCover(audio.title.ifBlank { "Your story" }, selected?.avatar ?: 1)
-                        ListeningControls(audio, narration, initiallyExpanded = true)
-                        if (!audio.hasAudio && !audio.preparing && audio.error == null) Text("Open a story and tap Narrate to begin.")
+                        StoryRadioScreen(audio, narration, state.library) { item ->
+                            if (item.profileId == selected?.id) {
+                                storyId = item.id; catalogStoryId = item.catalogId; catalogLanguageTag = item.language.tag
+                                readingGroup = null; readingEntry = null; page = "reader"
+                            }
+                        }
                     }
                     else -> {
                         Image(painterResource(R.drawable.bookbunny_mascot), contentDescription = null, modifier = Modifier.size(96.dp))
                         Heading(appName, "Stories to read, listen to and keep together")
                         Text("Create an original adventure, or use Bring your story to paste one you have. Choose its language and save it to the selected profile's bookshelf.")
                         Text("Content checks are limited and do not guarantee that every story is suitable. This is a family prototype.", style = MaterialTheme.typography.bodySmall)
-                        Text("Version 0.14 · Android 16+ · Local model powered by llama.cpp and Qwen. Model files retain their Apache 2.0 licence.", style = MaterialTheme.typography.bodySmall)
+                        Text("Version 0.15 · Android 16+ · Includes original BookBunny starter editions in English and Marathi. Story credits are on each included story. Optional local model powered by llama.cpp and Qwen; model files retain their Apache 2.0 licence.", style = MaterialTheme.typography.bodySmall)
                     }
                 }
                 Spacer(Modifier.height(12.dp))

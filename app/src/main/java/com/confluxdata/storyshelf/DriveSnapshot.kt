@@ -51,7 +51,7 @@ object DriveSnapshotCodec {
         val previous = local.stories.associateBy { it.id }
         val checked = remote.library.copy(stories = remote.library.stories.map { story ->
             val profile = remote.library.profiles.first { it.id == story.profileId }
-            val allowed = story.approved && PublicationPolicy.issue(story.title, story.text, story.source,
+            val allowed = story.approved && BundledCatalog.eligible(story, profile) && PublicationPolicy.issue(story.title, story.text, story.source,
                 story.complete, profile, story.language) == null
             val revision = maxOf(story.revision, previous[story.id]?.revision ?: 0)
             require(revision < Int.MAX_VALUE) { "The backup has an invalid revision." }

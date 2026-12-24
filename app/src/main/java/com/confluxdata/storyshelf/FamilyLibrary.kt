@@ -6,7 +6,7 @@ data class ChildProfile(val id: String = UUID.randomUUID().toString(), val name:
     val ageFrom: Int? = null, val ageTo: Int? = null) {
     val ageLabel get() = if (ageFrom == null) "Add age range" else "Ages $ageFrom–$ageTo"
 }
-enum class StorySource { GENERATED, PASTED }
+enum class StorySource { GENERATED, PASTED, BUNDLED }
 data class SavedStory(
     val id: String = UUID.randomUUID().toString(), val profileId: String,
     val title: String, val text: String, val approved: Boolean = false,
@@ -14,6 +14,7 @@ data class SavedStory(
     val source: StorySource = StorySource.GENERATED,
     val language: StoryLanguage = StoryLanguage.ENGLISH,
     val machineTranslated: Boolean = false,
+    val catalogId: String? = null,
 )
 enum class GroupKind { COLLECTION, PLAYLIST }
 data class StoryEntry(val id: String = UUID.randomUUID().toString(), val storyId: String)
@@ -37,7 +38,8 @@ data class FamilyLibrary(
         require(fontSize in 16..32 && appearance in listOf("Light", "Sepia", "Dark"))
         require(readerFont in listOf("Book serif", "Simple sans serif") && readerSpacing in listOf("Compact", "Comfortable", "Roomy"))
         require(stories.all { s -> profiles.any { it.id == s.profileId } && s.title.length in 1..100 &&
-            s.text.length in 1..1_000_000 && s.position in 0..s.text.length && s.revision > 0 && (!s.approved || s.complete) })
+            s.text.length in 1..1_000_000 && s.position in 0..s.text.length && s.revision > 0 && (!s.approved || s.complete) &&
+            ((s.source == StorySource.BUNDLED && !s.catalogId.isNullOrBlank()) || (s.source != StorySource.BUNDLED && s.catalogId == null)) })
         require(groups.size <= 100 && groups.map { it.id }.distinct().size == groups.size)
         require(groups.all { g ->
             profiles.any { it.id == g.profileId } && g.title.isNotBlank() && g.title.length <= 60 &&
@@ -63,7 +65,7 @@ data class FamilyLibrary(
         val ageChanged = old.ageFrom != from || old.ageTo != to
         return copy(profiles = profiles.map { if (it.id == id) next else it }, stories = stories.map { s ->
             if (s.profileId != id || !ageChanged) s else s.copy(revision = s.revision + 1,
-                approved = s.approved && PublicationPolicy.issue(s.title, s.text, s.source, s.complete, next, s.language) == null)
+                approved = s.approved && BundledCatalog.eligible(s, next) && PublicationPolicy.issue(s.title, s.text, s.source, s.complete, next, s.language) == null)
         }).checked()
     }
     fun deleteProfile(id: String) = copy(profiles = profiles.filterNot { it.id == id },
@@ -77,6 +79,7 @@ data class FamilyLibrary(
         val issue = PublicationPolicy.issue(title.trim(), text, source, complete, child, language)
         require(issue == null) { issue ?: "The content check couldn't finish." }
         val existing = id?.let { wanted -> stories.firstOrNull { it.id == wanted } }
+        require(source != StorySource.BUNDLED && existing?.source != StorySource.BUNDLED) { "Bundled stories are read-only. Bring a separate story to make your own edition." }
         require(existing == null || existing.profileId == profile) { "This story belongs to another profile." }
         val saved = if (existing == null) SavedStory(id = id ?: UUID.randomUUID().toString(), profileId = profile,
             title = title.trim(), text = text, approved = true, source = source, language = language, machineTranslated = machineTranslated)

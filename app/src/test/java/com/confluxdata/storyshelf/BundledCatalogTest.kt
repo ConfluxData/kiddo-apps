@@ -1,0 +1,95 @@
+package com.confluxdata.storyshelf
+
+import org.json.JSONObject
+import org.junit.Assert.*
+import org.junit.Test
+
+class BundledCatalogTest {
+    private fun library() = FamilyLibrary().saveProfile(null, "Fictional reader", 0, 6, 8)
+        .saveProfile(null, "Little reader", 1, 1, 3)
+
+    @Test fun everyEditionPassesPublicationAndHasProvenance() {
+        assertEquals(10, BundledCatalog.stories.size)
+        assertEquals(10, BundledCatalog.stories.map { it.id }.distinct().size)
+        val profile = library().profiles.first()
+        BundledCatalog.stories.forEach { item ->
+            assertTrue(item.credit.contains("BookBunny"))
+            BundledCatalog.languages.forEach { language ->
+                val edition = item.edition(language)
+                assertNull("${item.id}/${language.tag}", PublicationPolicy.issue(edition.title, edition.text, StorySource.BUNDLED, true, profile, language))
+                assertTrue(edition.text.contains("\n\n"))
+            }
+        }
+        assertTrue(BundledCatalog.collections.all { it.storyIds.all { id -> BundledCatalog.stories.any { story -> story.id == id } } })
+    }
+    @Test fun savingAndReopeningPreservesRevisionProgressAndOtherProfile() {
+        val base = library(); val first = base.profiles[0].id; val second = base.profiles[1].id
+        var saved = BundledCatalog.save(base, first, listOf("fable-crow"), StoryLanguage.MARATHI)
+        val id = saved.stories.single().id
+        saved = saved.progress(id, 21)
+        assertEquals(saved, BundledCatalog.save(saved, first, listOf("fable-crow"), StoryLanguage.MARATHI))
+        assertTrue(saved.shelf(second).isEmpty())
+        assertEquals(saved, LibraryCodec.decode(LibraryCodec.encode(saved)))
+        assertTrue(BundledCatalog.matches(saved.stories.single()))
+        assertFalse(saved.stories.single().machineTranslated)
+    }
+    @Test fun youngestAgeGuidesAvailabilityAndAgeEditRescreensCopies() {
+        val base = library(); val first = base.profiles[0].id; val second = base.profiles[1].id
+        assertEquals(listOf("little-rabbit", "little-duck"), BundledCatalog.stories.filter { it.available(base.profiles[1]) }.map { it.id })
+        assertThrows(IllegalArgumentException::class.java) { BundledCatalog.save(base, second, listOf("maha-aim"), StoryLanguage.ENGLISH) }
+        val saved = BundledCatalog.save(base, first, listOf("maha-aim", "little-duck"), StoryLanguage.ENGLISH)
+        val edited = saved.saveProfile(first, "Fictional reader", 0, 1, 8)
+        assertEquals(listOf("little-duck"), edited.shelf(first).map { it.catalogId })
+        assertFalse(edited.stories.first { it.catalogId == "maha-aim" }.approved)
+    }
+    @Test fun radioDeduplicatesSharedEpisodesAndCreatesStableRestorableQueue() {
+        val base = library(); val profile = base.profiles[0].id
+        val saved = BundledCatalog.saveCollection(base, profile, "radio", StoryLanguage.ENGLISH)
+        val group = saved.groups.single()
+        assertEquals(10, saved.resolve(group.id).size)
+        assertEquals(10, group.entries.map { it.storyId }.distinct().size)
+        val resume = ListeningResume(group.id, group.entries[3].id, 1, 2000)
+        val snapshot = DriveSnapshot(saved, TokenSize.MEDIUM, listOf(resume))
+        assertEquals(snapshot, DriveSnapshotCodec.decode(DriveSnapshotCodec.encode(snapshot)))
+        assertEquals(saved, BundledCatalog.saveCollection(saved, profile, "radio", StoryLanguage.ENGLISH))
+        assertTrue(saved.shelf(base.profiles[1].id).isEmpty())
+    }
+    @Test fun collectionsKeepOrderAndPersonalDataAcrossSaveReload() {
+        val base = library(); val id = base.profiles[0].id
+        val personal = base.publish(id, "Lantern", "A little fox found a warm lantern in the garden. She shared its soft light with her friends and they walked home together.", StoryLanguage.ENGLISH, StorySource.PASTED)
+            .createGroup(id, "My playlist", GroupKind.PLAYLIST)
+        val saved = BundledCatalog.saveCollection(personal, id, "ramayana", StoryLanguage.MARATHI)
+        assertEquals(personal.stories.first(), saved.stories.first())
+        assertEquals(personal.groups.first(), saved.groups.first())
+        assertEquals(listOf("rama-bow", "hanuman-leap", "rama-home"), saved.resolve(saved.groups.last().id).map { it.second.catalogId })
+        assertEquals(saved, LibraryCodec.decode(LibraryCodec.encode(saved)))
+    }
+    @Test fun restoreHoldsTamperedOrTooOldProfileEditionsAndKeepsText() {
+        val base = library(); val id = base.profiles[0].id
+        val saved = BundledCatalog.save(base, id, listOf("maha-aim"), StoryLanguage.ENGLISH)
+        val altered = saved.copy(stories = saved.stories.map { it.copy(text = it.text + " Another ending.") })
+        val restored = DriveSnapshotCodec.forRestore(DriveSnapshot(altered, TokenSize.MEDIUM), base).library
+        assertFalse(restored.stories.single().approved)
+        assertEquals(altered.stories.single().text, restored.stories.single().text)
+        assertThrows(IllegalArgumentException::class.java) { BundledCatalog.save(restored, id, listOf("maha-aim"), StoryLanguage.ENGLISH) }
+        assertThrows(IllegalArgumentException::class.java) { saved.publish(id, "Changed", saved.stories.single().text, StoryLanguage.ENGLISH, StorySource.PASTED, id = saved.stories.single().id) }
+    }
+    @Test fun schemaFiveMigrationKeepsUnfinishedPrivateDraftsUnpublished() {
+        // Use a real old-schema fixture with no catalog metadata.
+        val old = library().let { it.saveDraft(it.profiles.first().id, "Draft", "A little story", false) }
+        val json = JSONObject(String(LibraryCodec.encode(old))).put("schema", 5)
+        val restored = LibraryCodec.decode(json.toString().toByteArray())
+        assertEquals(old, restored)
+        assertFalse(restored.stories.single().approved)
+        assertNull(restored.stories.single().catalogId)
+    }
+    @Test fun deletingCatalogCopyPrunesOnlyOwnReferencesAndCanResave() {
+        val base = library(); val id = base.profiles[0].id
+        val saved = BundledCatalog.saveCollection(base, id, "animals", StoryLanguage.ENGLISH)
+        val story = saved.stories.first()
+        val deleted = saved.delete(story.id)
+        assertFalse(deleted.groups.single().entries.any { it.storyId == story.id })
+        assertEquals(10, BundledCatalog.stories.size)
+        assertTrue(BundledCatalog.save(deleted, id, listOf(story.catalogId!!), story.language).stories.any { it.id == story.id })
+    }
+}

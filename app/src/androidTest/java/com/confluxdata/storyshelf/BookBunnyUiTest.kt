@@ -1,0 +1,111 @@
+package com.confluxdata.storyshelf
+
+import android.app.Activity
+import android.content.Intent
+import android.graphics.Bitmap
+import android.os.SystemClock
+import android.view.accessibility.AccessibilityNodeInfo
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+
+/** Real Compose UI, offline CI emulator, fictional profiles only. No model, speech pack or API setup. */
+@RunWith(AndroidJUnit4::class)
+class BookBunnyUiTest {
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val context get() = instrumentation.targetContext
+    private fun nodes(): List<AccessibilityNodeInfo> {
+        val root = instrumentation.uiAutomation.rootInActiveWindow ?: return emptyList()
+        fun walk(node: AccessibilityNodeInfo): List<AccessibilityNodeInfo> = listOf(node) +
+            (0 until node.childCount).flatMap { node.getChild(it)?.let(::walk).orEmpty() }
+        return walk(root)
+    }
+    private fun waitFor(description: String, check: () -> Boolean) {
+        val end = SystemClock.uptimeMillis() + 15_000
+        while (SystemClock.uptimeMillis() < end) {
+            if (check()) return
+            SystemClock.sleep(100)
+        }
+        screenshot("failure")
+        error("UI timeout: $description. Visible: ${nodes().mapNotNull { it.text }.joinToString(" | ")}")
+    }
+    private fun visible(text: String) = nodes().any { it.text?.toString() == text }
+    private fun click(text: String, occurrence: Int = 0) {
+        waitFor(text) { nodes().count { it.text?.toString() == text } > occurrence }
+        var node = nodes().filter { it.text?.toString() == text }[occurrence]
+        repeat(8) {
+            if (node.isClickable && node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return
+            node = node.parent ?: error("No clickable parent for $text")
+        }
+        error("No click action for $text")
+    }
+    private fun screenshot(name: String) {
+        instrumentation.waitForIdleSync()
+        val file = File(context.filesDir, "bookbunny-ui/$name.png").apply { parentFile?.mkdirs() }
+        val bitmap = instrumentation.uiAutomation.takeScreenshot() ?: error("Screenshot unavailable")
+        file.outputStream().use { assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+        bitmap.recycle()
+    }
+    private fun launch(): Activity = instrumentation.startActivitySync(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    private fun finish(activity: Activity) { instrumentation.runOnMainSync { activity.finish() }; instrumentation.waitForIdleSync() }
+
+    @Test(timeout = 180_000) fun freshCatalogBilingualReaderAndSavedProgressWorkWithoutModelSetup() {
+        LibraryStore(context).write(FamilyLibrary())
+        var activity = launch()
+        waitFor("fresh populated bookshelf") { visible("A world of stories") && visible("Start listening") }
+        screenshot("01-fresh-bookshelf")
+        click("Start listening")
+        waitFor("profile setup on first listen") { visible("Add a profile") }
+        click("Cancel")
+        finish(activity)
+
+        var library = FamilyLibrary().saveProfile(null, "Fictional Mira", 0, 6, 8).saveProfile(null, "Fictional Tara", 1, 1, 3)
+        val first = library.profiles[0].id
+        library = library.publish(first, "My lantern", "A little fox brought a warm lantern into the garden. Together with her friends she followed the path and found her way home.", StoryLanguage.ENGLISH, StorySource.PASTED)
+        val personal = library.stories.single()
+        LibraryStore(context).write(library)
+        activity = launch()
+        waitFor("profile library") { visible("Hello, Fictional Mira") }
+        screenshot("02-bookshelf")
+        click("See all ›", 0)
+        waitFor("Ramayana collection") { visible("Play all stories") }
+        screenshot("03-collection")
+        click("1. Rama and the Great Bow")
+        waitFor("story detail") { visible("Read story") && visible("Listen") }
+        screenshot("04-story")
+        click("Read story")
+        waitFor("reader") { visible("Aa") && visible("Next page") }
+        screenshot("05-reader")
+        click("Next page")
+        waitFor("persisted page position") { LibraryStore(context).read().stories.any { it.catalogId == "rama-bow" && it.position > 0 } }
+        val position = LibraryStore(context).read().stories.first { it.catalogId == "rama-bow" }.position
+        click("Aa")
+        waitFor("reading settings") { visible("Reading appearance") }
+        screenshot("06-reader-settings")
+        click("Done"); click("Bookshelf")
+        waitFor("back to story") { visible("On your bookshelf") }
+        click("Read story")
+        waitFor("resumed reader") { visible("Aa") }
+        assertEquals(position, LibraryStore(context).read().stories.first { it.catalogId == "rama-bow" }.position)
+        click("Bookshelf"); click("‹ Back")
+        waitFor("collection language") { visible("मराठी") }
+        click("मराठी")
+        click("1. राम आणि मोठे धनुष्य")
+        click("Read story")
+        waitFor("Marathi reader") { visible("राम आणि मोठे धनुष्य") && visible("Aa") }
+        screenshot("07-marathi-reader")
+        click("Bookshelf"); click("‹ Back"); click("‹ Back")
+        click("My saved stories")
+        waitFor("saved shelf") { visible("Fictional Mira's bookshelf") }
+        screenshot("08-saved-bookshelf")
+        val saved = LibraryStore(context).read()
+        assertEquals(personal, saved.stories.first { it.id == personal.id })
+        assertEquals(2, saved.stories.count { it.source == StorySource.BUNDLED })
+        assertTrue(saved.shelf(saved.profiles[1].id).isEmpty())
+        assertTrue(saved.stories.all { it.approved && it.complete })
+        finish(activity)
+    }
+}

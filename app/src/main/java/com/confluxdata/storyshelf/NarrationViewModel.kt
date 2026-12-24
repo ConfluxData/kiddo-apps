@@ -24,6 +24,8 @@ data class ListeningState(
     val position: Long = 0, val duration: Long = 0, val speed: Float = 1f,
     val sleepSeconds: Long = 0, val hasAudio: Boolean = false,
     val machineTranslated: Boolean = false,
+    val storyId: String = "", val profileId: String = "",
+    val queue: List<QueueStory> = emptyList(), val queueIndex: Int = 0, val autoplay: Boolean = true,
 )
 @UnstableApi
 class NarrationViewModel(application: Application) : AndroidViewModel(application) {
@@ -55,12 +57,23 @@ class NarrationViewModel(application: Application) : AndroidViewModel(applicatio
     private fun refresh() {
         val player = controller ?: return
         val deadline = player.sessionExtras.getLong("sleepDeadline")
+        val parts = parts(player)
+        val queue = StoryQueue.stories(parts)
+        val index = StoryQueue.current(parts, player.currentMediaItemIndex).coerceAtLeast(0)
         mutable.value = mutable.value.copy(connected = true, title = player.currentMediaItem?.mediaMetadata?.title?.toString().orEmpty(),
-            playing = player.isPlaying, position = player.currentPosition.coerceAtLeast(0),
-            duration = player.duration.takeUnless { it == C.TIME_UNSET }?.coerceAtLeast(0) ?: 0,
+            playing = player.isPlaying, position = StoryQueue.position(parts, player.currentMediaItemIndex, player.currentPosition),
+            duration = queue.getOrNull(index)?.duration ?: 0,
             speed = player.playbackParameters.speed, sleepSeconds = if (deadline > 0) ((deadline - SystemClock.elapsedRealtime()) / 1000).coerceAtLeast(0) else 0,
             hasAudio = player.mediaItemCount > 0,
-            machineTranslated = player.currentMediaItem?.mediaMetadata?.extras?.getBoolean("machineTranslated", false) ?: false)
+            machineTranslated = player.currentMediaItem?.mediaMetadata?.extras?.getBoolean("machineTranslated", false) ?: false,
+            storyId = player.currentMediaItem?.mediaMetadata?.extras?.getString("story").orEmpty(),
+            profileId = player.currentMediaItem?.mediaMetadata?.extras?.getString("profile").orEmpty(), queue = queue, queueIndex = index,
+            autoplay = player.sessionExtras.getBoolean("autoplay", true))
+    }
+    private fun parts(player: Player): List<QueuePart> = (0 until player.mediaItemCount).map { index ->
+        val item = player.getMediaItemAt(index)
+        QueuePart(item.mediaId.substringAfterLast('/'), item.mediaMetadata.extras?.getString("story").orEmpty(),
+            item.mediaMetadata.title?.toString().orEmpty(), item.mediaMetadata.extras?.getLong("partDuration", 1)?.coerceAtLeast(1) ?: 1)
     }
     fun narrate(library: FamilyLibrary, profile: String, story: SavedStory) = start(library, profile, story.id,
         listOf(StoryEntry(id = story.id, storyId = story.id) to story))
@@ -113,8 +126,20 @@ class NarrationViewModel(application: Application) : AndroidViewModel(applicatio
         }
     } }
     fun stop() { task?.cancel(); controller?.stop(); controller?.clearMediaItems(); refresh() }
-    fun seek(position: Long) { controller?.seekTo(position.coerceIn(0, mutable.value.duration)) }
-    fun skip(next: Boolean) { controller?.let { if (next) it.seekToNextMediaItem() else it.seekToPreviousMediaItem() } }
+    fun seek(position: Long) { controller?.let { player ->
+        StoryQueue.seek(parts(player), player.currentMediaItemIndex, position)?.let { player.seekTo(it.first, it.second) }
+    } }
+    fun skip(next: Boolean) { controller?.let { player ->
+        val parts = parts(player)
+        val stories = StoryQueue.stories(parts)
+        val current = StoryQueue.current(parts, player.currentMediaItemIndex)
+        val target = if (next) current + 1 else if (mutable.value.position > 3000) current else current - 1
+        stories.getOrNull(target.coerceAtLeast(0))?.let { player.seekTo(it.firstPart, 0) }
+    } }
+    fun selectEntry(entry: String) { controller?.let { player ->
+        StoryQueue.stories(parts(player)).firstOrNull { it.entryId == entry }?.let { player.seekTo(it.firstPart, 0); player.play() }
+    } }
+    fun autoplay(enabled: Boolean) { controller?.sendCustomCommand(SessionCommand(StoryPlaybackService.AUTOPLAY, Bundle.EMPTY), Bundle().apply { putBoolean("enabled", enabled) }) }
     fun speed(speed: Float) { if (speed in listOf(.75f, 1f, 1.25f, 1.5f)) controller?.setPlaybackSpeed(speed) }
     fun timer(minutes: Int) { controller?.sendCustomCommand(SessionCommand(StoryPlaybackService.SLEEP, Bundle.EMPTY), Bundle().apply { putInt("minutes", minutes) }) }
     fun clearCache() {

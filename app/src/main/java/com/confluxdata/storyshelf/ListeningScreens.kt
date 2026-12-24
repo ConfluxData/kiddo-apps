@@ -29,14 +29,14 @@ import androidx.compose.ui.unit.dp
             }
             if (state.sleepSeconds > 0) Text("Sleep timer · ${time(state.sleepSeconds * 1000)}", style = MaterialTheme.typography.bodySmall)
             if (expanded) {
-                Text("Section ${time(state.position)} / ${time(state.duration)}", style = MaterialTheme.typography.bodySmall)
+                Text("${time(state.position)} / ${time(state.duration)}", style = MaterialTheme.typography.bodySmall)
                 Slider(value = state.position.coerceAtMost(state.duration).toFloat(), onValueChange = { audio.seek(it.toLong()) },
                     valueRange = 0f..state.duration.coerceAtLeast(1).toFloat(), enabled = state.duration > 0)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
-                    TextButton(onClick = { audio.skip(false) }) { Text("Previous section") }
+                    TextButton(onClick = { audio.skip(false) }) { Text("Previous story") }
                     TextButton(onClick = { audio.seek(state.position - 15_000) }) { Text("−15s") }
                     TextButton(onClick = { audio.seek(state.position + 15_000) }) { Text("+15s") }
-                    TextButton(onClick = { audio.skip(true) }) { Text("Next section") }
+                    TextButton(onClick = { audio.skip(true) }, enabled = state.queueIndex < state.queue.lastIndex) { Text("Next story") }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
                     listOf(.75f, 1f, 1.25f, 1.5f).forEach { speed -> FilterChip(selected = state.speed == speed,

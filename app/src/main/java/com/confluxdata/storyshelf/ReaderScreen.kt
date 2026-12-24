@@ -37,7 +37,7 @@ import kotlin.math.abs
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable internal fun StoryReader(story: SavedStory, library: FamilyLibrary,
     save: (String, Int) -> Unit, appearance: (Int, String) -> Unit, back: () -> Unit, error: String?,
-    listening: ListeningState, audio: NarrationViewModel, narrate: () -> Unit, nextStory: (() -> Unit)?, readerStyle: (String, String) -> Unit) {
+    listening: ListeningState, audio: NarrationViewModel, narrate: () -> Unit, nextStory: (() -> Unit)?, readerStyle: (String, String) -> Unit, openPlayer: () -> Unit) {
     var offset by rememberSaveable(story.id, story.revision) { mutableIntStateOf(story.position) }
     var history by rememberSaveable(story.id, story.revision) { mutableStateOf(intArrayOf()) }
     var settings by remember { mutableStateOf(false) }
@@ -112,10 +112,20 @@ import kotlin.math.abs
         Text(if (offset == 0) "${story.language.label} · Start of story" else "${story.language.label} · ${offset * 100 / story.text.length}% read", color = foreground, style = MaterialTheme.typography.bodySmall)
         LinearProgressIndicator(progress = { (offset.toFloat() / story.text.length).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = narrate, enabled = listening.connected && !listening.preparing) { Text("Narrate") }
+            Button(onClick = {
+                if (listening.storyId == story.id && listening.hasAudio) { if (!listening.playing) audio.toggle(); openPlayer() } else narrate()
+            }, enabled = listening.connected && !listening.preparing) { Text("Listen") }
             nextStory?.let { TextButton(onClick = it) { Text("Next story") } }
         }
-        ListeningControls(listening, audio)
+        if (listening.hasAudio || listening.preparing || listening.error != null) Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.primaryContainer) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = openPlayer, modifier = Modifier.weight(1f)) { Text(
+                    if (listening.preparing) listening.status else listening.error ?: listening.title,
+                    maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
+                if (listening.hasAudio) TextButton(onClick = audio::toggle) { Text(if (listening.playing) "Pause" else "Play") }
+                else if (listening.preparing) TextButton(onClick = audio::cancelPreparation) { Text("Cancel") }
+            }
+        }
         Spacer(Modifier.height(8.dp))
     }
 }

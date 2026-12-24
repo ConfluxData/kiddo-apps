@@ -21,6 +21,11 @@ on:
         required: false
         type: boolean
         default: false
+      ui_smoke:
+        description: 'Verify the library-first screens and saved progress on a CI Android emulator'
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -162,6 +167,25 @@ jobs:
         env:
           STORYSHELF_KEYSTORE_PASSWORD: ${{ secrets.STORYSHELF_KEYSTORE_PASSWORD }}
         run: bash tools/translation-smoke-ci.sh
+
+      - name: Verify native BookBunny library screens
+        if: inputs.ui_smoke
+        env:
+          STORYSHELF_KEYSTORE_PASSWORD: ${{ secrets.STORYSHELF_KEYSTORE_PASSWORD }}
+        run: bash tools/bookbunny-ui-ci.sh
+
+      - name: Upload native UI evidence
+        if: always() && inputs.ui_smoke
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: bookbunny-ui-${{ github.run_number }}
+          path: |
+            ui-evidence/
+            app/build/reports/androidTests/connected/
+            app/build/outputs/androidTest-results/connected/
+            ${{ runner.temp }}/bookbunny-ui-emulator.log
+          if-no-files-found: ignore
+          retention-days: 3
 
       - name: Upload Android translation evidence
         if: always() && inputs.translation_smoke

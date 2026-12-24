@@ -59,6 +59,9 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
                         selectedProfile = mutable.value.selectedProfile?.takeIf { id -> updated.profiles.any { it.id == id } }
                             ?: updated.profiles.firstOrNull()?.id,
                         error = if (cleanupFailed) "Library saved. Clear old cached narration in Settings when convenient." else null)
+                    // Callers may start playback of a newly persisted catalog queue.
+                    if (audioChange) { AudioGate.finish(); audioChange = false }
+                    mutable.value = mutable.value.copy(saving = false)
                     done()
                 } catch (e: Exception) { mutable.value = mutable.value.copy(error = e.message ?: "Could not save. Your previous library is unchanged.") }
                 finally { if (audioChange) AudioGate.finish(); mutable.value = mutable.value.copy(saving = false) }
@@ -87,6 +90,13 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
         update(done = { done(id) }) { it.publish(profile, title, text, language, StorySource.PASTED, id = id) }
     }
     fun delete(id: String, done: () -> Unit = {}) = update(done) { it.delete(id) }
+    fun saveCatalog(profile: String, catalog: String, language: StoryLanguage, done: (SavedStory) -> Unit) = update(done = {
+        done(mutable.value.library.stories.first { it.id == BundledCatalog.story(catalog).savedId(profile, language) })
+    }) { BundledCatalog.save(it, profile, listOf(catalog), language) }
+    fun saveCatalogCollection(profile: String, collection: String, language: StoryLanguage, done: (FamilyLibrary, StoryGroup) -> Unit) = update(done = {
+        val library = mutable.value.library
+        done(library, library.groups.first { it.id == BundledCatalog.groupId(profile, collection, language) })
+    }) { BundledCatalog.saveCollection(it, profile, collection, language) }
     fun progress(id: String, offset: Int) = update(allowQueued = true) { it.progress(id, offset) }
     fun appearance(size: Int, theme: String) = update { it.copy(fontSize = size.coerceIn(16, 32), appearance = theme).checked() }
     fun readerStyle(font: String, spacing: String) = update { it.copy(readerFont = font, readerSpacing = spacing).checked() }
