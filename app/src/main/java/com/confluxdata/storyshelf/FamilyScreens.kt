@@ -188,6 +188,8 @@ import androidx.compose.ui.unit.sp
                             ?: engine.status, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                 }
+                // Keep the two shelf destinations reachable while the story lanes scroll.
+                if (page == "bookshelf") TwoTabs(shelfTab, listOf("Explore stories", "My saved stories")) { shelfTab = it }
             } },
             bottomBar = { Column {
                 if (page != "player" && (audio.hasAudio || audio.preparing || audio.error != null)) {
@@ -226,7 +228,6 @@ import androidx.compose.ui.unit.sp
                         Text("Up to three profiles. Each has its own age range and bookshelf.")
                     }
                     page == "bookshelf" -> {
-                        TwoTabs(shelfTab, listOf("Explore stories", "My saved stories")) { shelfTab = it }
                         if (shelfTab == "Explore stories") ExploreBookshelf(selected, catalogLanguage,
                             changeCatalogLanguage, { catalogCollectionId = it; page = "catalog-collection" },
                             { catalogCollectionId = null; openCatalog(it) }, { collectionAction("radio", true) }, busy || audio.preparing)
