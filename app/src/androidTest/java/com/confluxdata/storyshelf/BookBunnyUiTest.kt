@@ -50,7 +50,7 @@ class BookBunnyUiTest {
         waitFor("click $text") {
             var node = nodes().filter { it.text?.toString() == text || it.contentDescription?.toString() == text }.getOrNull(occurrence)
                 ?: run { scrollDown(); return@waitFor false }
-            if (!node.isVisibleToUser) { node.performAction(AccessibilityNodeInfo.ACTION_SHOW_ON_SCREEN); return@waitFor false }
+            if (!node.isVisibleToUser) { scrollDown(); return@waitFor false }
             repeat(8) {
                 if (node.isClickable && node.isEnabled && node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return@waitFor true
                 node = node.parent ?: return@waitFor false

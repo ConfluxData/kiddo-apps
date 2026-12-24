@@ -112,7 +112,11 @@ jobs:
           STORYSHELF_KEYSTORE_PASSWORD: ${{ secrets.STORYSHELF_KEYSTORE_PASSWORD }}
           STORYSHELF_SMOKE_PHASE: ${{ inputs.model_smoke && 'prepare' || '' }}
           STORYSHELF_SMOKE_DIR: ${{ runner.temp }}/model-smoke
-        run: ./gradlew --no-daemon --console=plain assembleDebug testDebugUnitTest lintDebug
+          COMPILE_INSTRUMENTATION: ${{ inputs.ui_smoke || inputs.translation_smoke }}
+        run: |
+          tasks=(assembleDebug testDebugUnitTest lintDebug)
+          if [[ "$COMPILE_INSTRUMENTATION" == true ]]; then tasks+=(compileDebugAndroidTestKotlin); fi
+          ./gradlew --no-daemon --console=plain "${tasks[@]}"
 
       - name: Run real inference through shared app engine
         if: inputs.model_smoke
