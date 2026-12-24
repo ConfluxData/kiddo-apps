@@ -159,7 +159,8 @@ import androidx.compose.ui.unit.sp
             Button(onClick = family::reload) { Text("Retry") }
         } }
         else if (page == "reader" && story != null && story.approved && story.complete) {
-            StoryTheme(dark = state.library.appearance == "Dark") { StoryReader(story, state.library, family::progress, family::appearance, back, state.error, audio, narration,
+            StoryTheme(dark = state.library.appearance == "Dark") { StoryReader(story, state.library, family::progress, family::appearance,
+                { family.clearError(); section = "bookshelf"; page = "bookshelf" }, state.error, audio, narration,
                 { narration.narrate(state.library, story.profileId, story) },
                 if (next == null) null else { { readingGroup?.let { openEntry(it, next.first, next.second) } } }, family::readerStyle, { page = "player" }) }
         } else Scaffold(

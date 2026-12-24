@@ -39,6 +39,7 @@ class BookBunnyUiTest {
     private fun shell(command: String) = ParcelFileDescriptor.AutoCloseInputStream(
         instrumentation.uiAutomation.executeShellCommand(command)).use { it.readBytes() }
     private fun settle() { instrumentation.waitForIdleSync(); SystemClock.sleep(250) }
+    private fun back() { shell("input keyevent 4"); settle() }
     private fun scrollDown() {
         val bounds = Rect()
         instrumentation.uiAutomation.rootInActiveWindow?.getBoundsInScreen(bounds)
@@ -111,19 +112,20 @@ class BookBunnyUiTest {
         click("Aa")
         waitFor("reading settings") { visible("Reading appearance") }
         screenshot("06-reader-settings")
-        click("Done"); click("Bookshelf")
+        click("Done"); back()
         reveal("On your bookshelf")
         click("Read story")
         waitFor("resumed reader") { visible("Aa") }
         assertEquals(position, LibraryStore(context).read().stories.first { it.catalogId == "rama-bow" }.position)
-        click("Bookshelf"); click("‹ Back")
+        back(); back()
         waitFor("collection language") { visible("मराठी") }
         click("मराठी")
         click("1. राम आणि मोठे धनुष्य")
         click("Read story")
         waitFor("Marathi reader") { visible("राम आणि मोठे धनुष्य") && visible("Aa") }
         screenshot("07-marathi-reader")
-        click("Bookshelf"); click("‹ Back"); click("‹ Back")
+        click("Bookshelf")
+        waitFor("bookshelf destinations") { visible("Explore stories") && visible("My saved stories") }
         click("My saved stories")
         waitFor("saved shelf") { visible("Fictional Mira's bookshelf") }
         screenshot("08-saved-bookshelf")
