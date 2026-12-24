@@ -25,6 +25,8 @@ for attempt in $(seq 1 120); do
 done
 if [[ "$booted" != true ]]; then cat "$RUNNER_TEMP/bookbunny-ui-emulator.log"; exit 1; fi
 "$adb" shell input keyevent 82
+"$adb" shell wm size 820x1800
+"$adb" shell wm density 320
 "$adb" shell settings put global window_animation_scale 0
 "$adb" shell settings put global transition_animation_scale 0
 "$adb" shell settings put global animator_duration_scale 0

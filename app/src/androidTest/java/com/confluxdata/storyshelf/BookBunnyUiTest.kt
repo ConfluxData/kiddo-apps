@@ -36,20 +36,25 @@ class BookBunnyUiTest {
         error("UI timeout: $description. Visible: ${nodes().mapNotNull { it.text }.joinToString(" | ")}")
     }
     private fun visible(text: String) = nodes().any { it.text?.toString() == text }
+    private fun shell(command: String) = ParcelFileDescriptor.AutoCloseInputStream(
+        instrumentation.uiAutomation.executeShellCommand(command)).use { it.readBytes() }
+    private fun settle() { instrumentation.waitForIdleSync(); SystemClock.sleep(250) }
     private fun scrollDown() {
         val bounds = Rect()
         instrumentation.uiAutomation.rootInActiveWindow?.getBoundsInScreen(bounds)
         if (bounds.isEmpty) return
         val x = bounds.centerX()
         val from = bounds.top + (bounds.height() * .72).toInt()
-        val to = bounds.top + (bounds.height() * .54).toInt()
-        ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand("input swipe $x $from $x $to 300")).use { it.readBytes() }
-        SystemClock.sleep(200)
+        val to = bounds.top + (bounds.height() * .60).toInt()
+        shell("input swipe $x $from $x $to 900")
+        SystemClock.sleep(500)
     }
-    private fun reveal(text: String) = waitFor("show $text") {
-        if (visible(text)) true else { scrollDown(); false }
+    private fun reveal(text: String) {
+        settle()
+        waitFor("show $text") { if (visible(text)) true else { scrollDown(); false } }
     }
     private fun click(text: String, occurrence: Int = 0) {
+        settle()
         waitFor("click $text") {
             var node = nodes().filter { it.text?.toString() == text || it.contentDescription?.toString() == text }.getOrNull(occurrence)
                 ?: run { scrollDown(); return@waitFor false }
@@ -127,6 +132,13 @@ class BookBunnyUiTest {
         assertEquals(2, saved.stories.count { it.source == StorySource.BUNDLED })
         assertTrue(saved.shelf(saved.profiles[1].id).isEmpty())
         assertTrue(saved.stories.all { it.approved && it.complete })
+        finish(activity)
+        shell("wm size 640x1280") // 320 dp at the same density; main flow used 410 dp.
+        activity = launch()
+        waitFor("compact bookshelf reopen") { visible("Hello, Fictional Mira") }
+        settle()
+        screenshot("09-compact-bookshelf")
+        assertEquals(StoryLanguage.MARATHI, LibraryStore(context).read().catalogLanguage)
         finish(activity)
     }
 }
