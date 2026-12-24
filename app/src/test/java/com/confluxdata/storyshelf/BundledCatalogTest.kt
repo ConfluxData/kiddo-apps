@@ -94,4 +94,21 @@ class BundledCatalogTest {
         assertEquals(10, BundledCatalog.stories.size)
         assertTrue(BundledCatalog.save(deleted, id, listOf(story.catalogId!!), story.language).stories.any { it.id == story.id })
     }
+    @Test fun includedOrderIsFixedAndPersonalPlaylistsRemainEditable() {
+        val base = library(); val profile = base.profiles[0].id
+        val saved = BundledCatalog.saveCollection(base, profile, "ramayana", StoryLanguage.ENGLISH)
+        val group = saved.groups.single()
+        assertThrows(IllegalArgumentException::class.java) { saved.moveEntry(group.id, group.entries[0].id, 1) }
+        assertThrows(IllegalArgumentException::class.java) { saved.removeEntry(group.id, group.entries[0].id) }
+        assertThrows(IllegalArgumentException::class.java) { saved.addToGroup(group.id, saved.stories.first().id) }
+        val custom = saved.copy(groups = listOf(group.copy(entries = group.entries.reversed())))
+        assertThrows(IllegalArgumentException::class.java) { BundledCatalog.saveCollection(custom, profile, "ramayana", StoryLanguage.ENGLISH) }
+        var personal = saved.createGroup(profile, "My order", GroupKind.PLAYLIST)
+        val playlist = personal.groups.last().id
+        saved.stories.take(2).forEach { personal = personal.addToGroup(playlist, it.id) }
+        val first = personal.groups.last().entries.first()
+        assertEquals(first, personal.moveEntry(playlist, first.id, 1).groups.last().entries.last())
+        val removed = saved.delete(saved.stories.first().id)
+        assertEquals(saved.stories.size, BundledCatalog.saveCollection(removed, profile, "ramayana", StoryLanguage.ENGLISH).stories.size)
+    }
 }

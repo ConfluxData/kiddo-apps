@@ -299,7 +299,7 @@ import androidx.compose.ui.unit.sp
                             OutlinedButton(onClick = { addGroup = true }) { Text("Add to playlist or collection") }
                             if (addGroup) AlertDialog(onDismissRequest = { addGroup = false }, title = { Text("Gather this story") },
                                 text = { Column(Modifier.verticalScroll(rememberScrollState())) {
-                                    val groups = state.library.groups.filter { it.profileId == story.profileId }
+                                    val groups = state.library.groups.filter { it.profileId == story.profileId && !BundledCatalog.isCollection(it) }
                                     if (groups.isEmpty()) Text("Create a playlist or collection in Bookshelf first.")
                                     groups.forEach { group -> TextButton(onClick = { family.addToGroup(group.id, story.id); addGroup = false }, enabled = !state.saving) { Text(group.title) } }
                                 } }, confirmButton = { TextButton(onClick = { addGroup = false }) { Text("Close") } })

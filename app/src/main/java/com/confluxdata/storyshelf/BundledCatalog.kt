@@ -317,6 +317,9 @@ object BundledCatalog {
     fun available(collection: CatalogCollection, profile: ChildProfile?) = collection.storyIds.map(::story).filter { it.available(profile) }
     fun stableId(value: String): String = UUID.nameUUIDFromBytes("bookbunny/catalog/$value".toByteArray(Charsets.UTF_8)).toString()
     fun groupId(profile: String, collection: String, language: StoryLanguage) = stableId("queue/$profile/$collection/${language.tag}/1")
+    fun isCollection(group: StoryGroup) = group.kind == GroupKind.COLLECTION && languages.any { language ->
+        (collections.map { it.id } + "radio").any { group.id == groupId(group.profileId, it, language) }
+    }
     fun matches(story: SavedStory): Boolean {
         if (story.source != StorySource.BUNDLED) return story.catalogId == null
         val item = stories.firstOrNull { it.id == story.catalogId } ?: return false
@@ -356,7 +359,14 @@ object BundledCatalog {
         val groupId = groupId(profile, collectionId, language)
         val old = next.groups.firstOrNull { it.id == groupId }
         val entries = ids.map { StoryEntry(stableId("entry/$groupId/$it"), story(it).savedId(profile, language)) }
-        val group = StoryGroup(groupId, profile, if (collectionId == "radio") "Story Radio · ${language.label}" else "${collection(collectionId).title} · ${language.label}",
+        val allIds = if (collectionId == "radio") stories.map { it.id } else collection(collectionId).storyIds
+        val canonical = allIds.map { StoryEntry(stableId("entry/$groupId/$it"), story(it).savedId(profile, language)) }
+        val title = if (collectionId == "radio") "Story Radio · ${language.label}" else "${collection(collectionId).title} · ${language.label}"
+        require(old == null || (old.profileId == profile && old.kind == GroupKind.COLLECTION && old.title == title &&
+            old.entries == canonical.filter { it in old.entries })) {
+            "This saved collection differs from the included edition. Your copy is preserved. Remove its saved collection before saving the included order again; its stories stay on your shelf."
+        }
+        val group = StoryGroup(groupId, profile, title,
             GroupKind.COLLECTION, entries, old?.readingEntry?.takeIf { entry -> entries.any { it.id == entry } })
         return next.copy(groups = next.groups.filterNot { it.id == groupId } + group).checked()
     }

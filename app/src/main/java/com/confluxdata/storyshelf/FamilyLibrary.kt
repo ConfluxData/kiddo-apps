@@ -127,15 +127,20 @@ data class FamilyLibrary(
     fun deleteGroup(id: String) = copy(groups = groups.filterNot { it.id == id }).checked()
     fun addToGroup(groupId: String, storyId: String): FamilyLibrary {
         val group = groups.first { it.id == groupId }
+        require(!BundledCatalog.isCollection(group)) { "Included collections keep their published order. Make a playlist for your own order." }
         require(shelf(group.profileId).any { it.id == storyId }) { "Only an approved story from this profile can be added." }
         return copy(groups = groups.map { if (it.id == groupId) it.copy(entries = it.entries + StoryEntry(storyId = storyId)) else it }).checked()
     }
-    fun removeEntry(groupId: String, entryId: String) = copy(groups = groups.map {
+    fun removeEntry(groupId: String, entryId: String): FamilyLibrary {
+        require(groups.none { it.id == groupId && BundledCatalog.isCollection(it) }) { "Included collections keep their published order. Make a playlist for your own order." }
+        return copy(groups = groups.map {
         if (it.id == groupId) it.copy(entries = it.entries.filterNot { e -> e.id == entryId },
             readingEntry = it.readingEntry?.takeUnless { id -> id == entryId }) else it
-    }).checked()
+        }).checked()
+    }
     fun moveEntry(groupId: String, entryId: String, direction: Int): FamilyLibrary {
         require(direction == -1 || direction == 1)
+        require(groups.none { it.id == groupId && BundledCatalog.isCollection(it) }) { "Included collections keep their published order. Make a playlist for your own order." }
         return copy(groups = groups.map { g ->
             if (g.id != groupId) g else {
                 val index = g.entries.indexOfFirst { it.id == entryId }

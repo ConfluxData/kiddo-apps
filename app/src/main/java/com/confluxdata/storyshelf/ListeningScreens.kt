@@ -78,6 +78,11 @@ private fun time(ms: Long): String { val seconds = (ms / 1000).coerceAtLeast(0);
             }
             OutlinedButton(onClick = { audio.narrateGroup(state.library, group) },
                 enabled = listening.connected && !listening.preparing && resolved.isNotEmpty() && !state.saving) { Text("Narrate $noun") }
+            if (BundledCatalog.isCollection(group)) {
+                Text("Included collection · published order. Make a playlist for your own order.", style = MaterialTheme.typography.bodySmall)
+                resolved.forEachIndexed { index, item -> TextButton(onClick = { open(group.id, item.first, item.second) }) { Text("${index + 1}. ${item.second.title}") } }
+                TextButton(onClick = { deleting = group.id }, enabled = !state.saving) { Text("Remove saved collection") }
+            } else {
             TextButton(onClick = { expanded = if (expanded == group.id) null else group.id }) {
                 Text(if (expanded == group.id) "Close editor" else "Stories & order")
             }
@@ -98,6 +103,7 @@ private fun time(ms: Long): String { val seconds = (ms / 1000).coerceAtLeast(0);
                     TextButton(onClick = { family.addToGroup(group.id, story.id) }, enabled = !state.saving && group.entries.size < 30) { Text("+ ${story.title}") }
                 }
                 TextButton(onClick = { deleting = group.id }, enabled = !state.saving) { Text("Delete $noun") }
+            }
             }
         }
     }
