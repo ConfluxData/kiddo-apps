@@ -46,6 +46,9 @@ class BookBunnyUiTest {
         ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand("input swipe $x $from $x $to 300")).use { it.readBytes() }
         SystemClock.sleep(200)
     }
+    private fun reveal(text: String) = waitFor("show $text") {
+        if (visible(text)) true else { scrollDown(); false }
+    }
     private fun click(text: String, occurrence: Int = 0) {
         waitFor("click $text") {
             var node = nodes().filter { it.text?.toString() == text || it.contentDescription?.toString() == text }.getOrNull(occurrence)
@@ -88,9 +91,10 @@ class BookBunnyUiTest {
         waitFor("profile library") { visible("Hello, Fictional Mira") }
         screenshot("02-bookshelf")
         click("Open Ramayana collection")
-        waitFor("Ramayana collection") { visible("Play all stories") }
+        reveal("Play all stories")
         screenshot("03-collection")
         click("1. Rama and the Great Bow")
+        reveal("Read story")
         waitFor("story detail") { visible("Read story") && visible("Listen") }
         screenshot("04-story")
         click("Read story")
@@ -103,7 +107,7 @@ class BookBunnyUiTest {
         waitFor("reading settings") { visible("Reading appearance") }
         screenshot("06-reader-settings")
         click("Done"); click("Bookshelf")
-        waitFor("back to story") { visible("On your bookshelf") }
+        reveal("On your bookshelf")
         click("Read story")
         waitFor("resumed reader") { visible("Aa") }
         assertEquals(position, LibraryStore(context).read().stories.first { it.catalogId == "rama-bow" }.position)
