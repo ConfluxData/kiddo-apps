@@ -5,6 +5,14 @@ data class QueueStory(val entryId: String, val storyId: String, val title: Strin
 
 /** A speech engine can split one story into many files. UI navigation always follows story entries. */
 object StoryQueue {
+    /** Resume survives voice/cache changes, without applying an old offset to a different section. */
+    fun resume(mediaIds: List<String>, exactId: String?, entry: String?, part: Int, position: Long): Pair<Int, Long> {
+        val exact = exactId?.let(mediaIds::indexOf) ?: -1
+        val stable = mediaIds.indexOfFirst { it.substringAfterLast('/') == entry && it.split('/').getOrNull(1)?.toIntOrNull() == part }
+        val section = if (exact >= 0) exact else stable
+        if (section >= 0) return section to position.coerceAtLeast(0)
+        return mediaIds.indexOfFirst { it.substringAfterLast('/') == entry }.coerceAtLeast(0) to 0L
+    }
     fun stories(parts: List<QueuePart>): List<QueueStory> {
         val result = mutableListOf<QueueStory>()
         parts.forEachIndexed { index, part ->

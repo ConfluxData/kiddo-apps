@@ -51,6 +51,14 @@ import androidx.compose.ui.unit.sp
         }
     }
     Text("Included stories · no story model needed", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    if (language == StoryLanguage.ENGLISH) {
+        CollectionLane(BundledCatalog.collection("ramayana-long-v1"), profile, language, { collection("ramayana-long-v1") }, story)
+    } else {
+        PaperCard("New · Longer Ramayana stories") {
+            Text("Three stories are available in English, for ages 6+. Marathi editions are not available yet.")
+            TextButton(onClick = { changeLanguage(StoryLanguage.ENGLISH); collection("ramayana-long-v1") }) { Text("Explore in English") }
+        }
+    }
     listOf("ramayana", "mahabharata").forEach { id ->
         val lane = BundledCatalog.collection(id)
         CollectionLane(lane, profile, language, { collection(id) }, story)
@@ -77,7 +85,7 @@ import androidx.compose.ui.unit.sp
         Text(collection.title, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
         TextButton(onClick = open, modifier = Modifier.semantics { contentDescription = "Open ${collection.title} collection" }) { Text("See all ›") }
     }
-    val items = BundledCatalog.available(collection, profile)
+    val items = BundledCatalog.available(collection, profile, language)
     if (items.isEmpty()) {
         OutlinedCard(onClick = open, modifier = Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp)) {
             Text("For a little later", style = MaterialTheme.typography.titleMedium)
@@ -90,6 +98,7 @@ import androidx.compose.ui.unit.sp
                     BookArtwork(item.art, height = 144.dp)
                     Text(item.edition(language).title, style = MaterialTheme.typography.titleMedium, minLines = 2, maxLines = 3, overflow = TextOverflow.Ellipsis)
                     Text("${if (language == StoryLanguage.MARATHI) "मराठी" else "English"} · Ages ${item.minimumAge}+", style = MaterialTheme.typography.bodySmall)
+                    item.estimatedMinutes?.let { Text("About ${it.first}–${it.last} min", style = MaterialTheme.typography.bodySmall) }
                 }
             }
         }
@@ -101,14 +110,16 @@ import androidx.compose.ui.unit.sp
     BookArtwork(collection.art, height = 218.dp)
     Heading(collection.title, collection.subtitle)
     CatalogLanguage(language, changeLanguage)
-    val available = BundledCatalog.available(collection, profile)
+    val available = BundledCatalog.available(collection, profile, language)
+    val supportsLanguage = collection.storyIds.any { BundledCatalog.story(it).supports(language) }
     Text("${available.size} ${if (profile == null) "included" else "for this profile"} · ${language.label}", style = MaterialTheme.typography.bodyMedium)
     Button(onClick = play, enabled = !busy && available.isNotEmpty(), modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Play all stories") }
     OutlinedButton(onClick = save, enabled = !busy && available.isNotEmpty(), modifier = Modifier.fillMaxWidth()) { Text(if (saved) "Saved to your bookshelf" else "Save collection") }
     if (profile == null) Text("Choose a profile when you read or listen. Each profile has its own age range and saved progress.", style = MaterialTheme.typography.bodySmall)
-    if (available.isEmpty()) Text("These stories are for an older age range. Animal tales include stories for little listeners.")
-    collection.storyIds.map(BundledCatalog::story).forEachIndexed { index, item ->
-        CatalogStoryRow(item, language, index + 1, item.available(profile), { story(item.id) })
+    if (!supportsLanguage) Text("These stories are currently available in English only. Choose English above to read or listen.")
+    else if (available.isEmpty()) Text("These stories are for an older age range. Animal tales include stories for little listeners.")
+    collection.storyIds.map(BundledCatalog::story).filter { it.supports(language) }.forEachIndexed { index, item ->
+        CatalogStoryRow(item, language, index + 1, item.available(profile, language), { story(item.id) })
     }
     Text("Traditional stories, gently abridged. Versions differ between families and traditions.", style = MaterialTheme.typography.bodySmall)
 }
@@ -128,11 +139,18 @@ import androidx.compose.ui.unit.sp
 
 @Composable internal fun CatalogStoryScreen(item: CatalogStory, language: StoryLanguage, profile: ChildProfile?, saved: Boolean,
     busy: Boolean, read: () -> Unit, listen: () -> Unit, save: () -> Unit, setupProfile: () -> Unit, remove: () -> Unit) {
+    if (!item.supports(language)) {
+        Heading(item.english.title, "English edition")
+        Text("This story is available in English only. Return to its collection and choose English to read or listen.")
+        return
+    }
     val edition = item.edition(language)
     BookArtwork(item.art, height = 240.dp)
     Heading(edition.title, "${language.label} · Ages ${item.minimumAge}+ · Included")
     Text(edition.text.substringBefore("\n\n"), style = MaterialTheme.typography.bodyLarge)
-    val available = item.available(profile)
+    item.estimatedMinutes?.let { Text("About ${it.first}–${it.last} minutes at 1×. Length varies with the installed voice.", style = MaterialTheme.typography.bodySmall) }
+    item.contentNote?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+    val available = item.available(profile, language)
     if (available) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Button(onClick = read, enabled = !busy, modifier = Modifier.weight(1f).heightIn(min = 52.dp)) { Text("Read story") }
@@ -149,7 +167,7 @@ import androidx.compose.ui.unit.sp
     if (credits) {
         Text(item.credit, style = MaterialTheme.typography.bodySmall)
         item.sourceUrl?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-        Text("Text is newly written for BookBunny; illustrations are original. Marathi editions are included text and need no translation download.", style = MaterialTheme.typography.bodySmall)
+        Text("Text is newly written for BookBunny; illustrations are original. " + if (item.marathi == null) "This edition is in English." else "Marathi editions are included text and need no translation download.", style = MaterialTheme.typography.bodySmall)
     }
     var removing by remember(item.id, language) { mutableStateOf(false) }
     if (saved) TextButton(onClick = { removing = true }, enabled = !busy) { Text("Remove saved copy") }

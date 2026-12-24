@@ -1,0 +1,76 @@
+{
+  "seriesId": "ramayana-selected-stories-season-1",
+  "batch": "three-pilot-review-1",
+  "status": "editorial-draft-not-published",
+  "created": "2026-12-24",
+  "language": "en",
+  "audience": { "from": 6, "to": 10, "status": "working-editorial-target-not-final-app-routing" },
+  "durationTargetSeconds": { "minimum": 240, "maximum": 300, "referenceSpeed": "1x" },
+  "durationMethod": "Planning estimate only: body word count divided by assumed 120–150 English words/minute. Actual phone timing is not run.",
+  "measuredPhoneDurationSeconds": null,
+  "credit": "Original BookBunny adaptations (2026), based on Valmiki's Ramayana in R. T. H. Griffith's historical English translation (1870–1874). Selected scenes, with original dialogue and imagined everyday-life detail; traditions have other versions.",
+  "source": {
+    "title": "The Rámáyan of Válmíki, translated into English verse",
+    "translator": "Ralph T. H. Griffith (1826–1906)",
+    "publicationYears": "1870–1874",
+    "catalogUrl": "https://www.gutenberg.org/ebooks/24869",
+    "rightsStatus": "Historical reference; Gutenberg lists US public domain. Edition-specific release-territory/credit check remains required before publication. No modern art, prose, recordings or site commentary reused."
+  },
+  "settingPolicy": "Story-world atmosphere, not archaeological reconstruction. Domestic objects, field paths, cart travel, courtyards, forest materials and city sounds are imaginative scene-setting unless explicitly source-attested; no asserted calendar date or precise historical city reconstruction.",
+  "stories": [
+    {
+      "id": "ramayana-s1-e04-en-draft-1",
+      "episode": 4,
+      "title": "Sita and the Great Bow",
+      "file": "04-sita-and-the-great-bow.en.md",
+      "sourceLocation": "Griffith Book I, cantos LXVI–LXVIII; the bow itself is in LXVII. These are Griffith canto numbers, not interchangeable with Sanskrit sarga numbers.",
+      "setting": "Mithila city streets, field paths and villages outside the walls, then Janaka's hall.",
+      "contentNote": "A startling loud sound. An ancient marriage arrangement is presented as part of this story, not a rule for children today.",
+      "adaptationNotes": [
+        "Original market/street/village details, Sita's viewpoint and dialogue are invented framing, not claimed quotations or established history.",
+        "Retains Janaka's marriage promise, the great chest, permission to try, the breaking bow and messengers to Ayodhya.",
+        "Does not claim the wedding happens immediately or add a prior Mithila garden romance.",
+        "Abridges the source's mass fainting after the noise; avoids exact crowd numbers and the bride-as-prize wording."
+      ]
+    },
+    {
+      "id": "ramayana-s1-e15-en-draft-1",
+      "episode": 15,
+      "title": "Jatayu's Courage",
+      "file": "15-jatayus-courage.en.md",
+      "sourceLocation": "Griffith Book III, cantos XIV (friendship), XLIX–LII (abduction/attempted rescue), LXVIII–LXIX (report, death and rites).",
+      "setting": "Panchavati's forest canopy, river, modest forest home, paths and distant settlements.",
+      "contentNote": "Abduction, non-graphic injury, death and grief. Pilot to evaluate sensitive treatment for the proposed audience; not yet age-cleared or playable.",
+      "adaptationNotes": [
+        "Everyday forest/domestic details and dialogue are invented scene-setting.",
+        "Retains Jatayu's attempt to intervene, fatal injury, message that Ravana went south and Rama/Lakshmana honouring him.",
+        "Abridges combat, graphic wounds and detailed funeral rites. Death is explicit, not described as sleep.",
+        "Does not blame Sita, promise that courage always prevents harm or tell children to confront dangerous people."
+      ]
+    },
+    {
+      "id": "ramayana-s1-e24-en-draft-1",
+      "episode": 24,
+      "title": "Sita and the Ring",
+      "file": "24-sita-and-the-ring.en.md",
+      "sourceLocation": "Griffith Book V, cantos XXX–XXXVIII: cautious introduction, recognition, ring, proposed escape and return token.",
+      "setting": "Lanka's Ashoka grove, garden paths, distant courtyards, carts and the sea.",
+      "contentNote": "Captivity, uncertainty and a proposed dangerous journey; no graphic violence. Sita remains captive at the end of this episode.",
+      "adaptationNotes": [
+        "Distant city sounds, domestic memories and conversational wording are invented atmosphere.",
+        "Retains Sita's questions, Rama's named ring, news of the search, her refusal of the proposed flight, her wish for Rama to come and the jewel sent back.",
+        "Selects practical and rescue concerns from Sita's longer refusal; omits the historical translation's gendered and purity-based commentary.",
+        "Does not equate Lanka's inhabitants with Ravana's actions or depict the city as uniformly evil."
+      ]
+    }
+  ],
+  "releaseChecks": {
+    "sourceCorePlotCompared": "done-for-pilot-draft; adaptation changes recorded, not a scholarly validation",
+    "wordCountAndPlanningRange": "generated-in-review-report",
+    "editorialAgeAndInterestReview": "pending",
+    "independentLanguageReview": "pending",
+    "marathiEdition": "not-written-in-this-English-pilot-batch",
+    "phoneVoiceTimingAndPronunciation": "not-run",
+    "appPublicationAndIntegration": "not-performed"
+  }
+}

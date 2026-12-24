@@ -9,12 +9,13 @@ class BundledCatalogTest {
         .saveProfile(null, "Little reader", 1, 1, 3)
 
     @Test fun everyEditionPassesPublicationAndHasProvenance() {
-        assertEquals(10, BundledCatalog.stories.size)
-        assertEquals(10, BundledCatalog.stories.map { it.id }.distinct().size)
+        assertEquals(13, BundledCatalog.stories.size)
+        assertEquals(13, BundledCatalog.stories.map { it.id }.distinct().size)
+        assertEquals(23, BundledCatalog.stories.sumOf { item -> BundledCatalog.languages.count(item::supports) })
         val profile = library().profiles.first()
         BundledCatalog.stories.forEach { item ->
             assertTrue(item.credit.contains("BookBunny"))
-            BundledCatalog.languages.forEach { language ->
+            BundledCatalog.languages.filter(item::supports).forEach { language ->
                 val edition = item.edition(language)
                 assertNull("${item.id}/${language.tag}", PublicationPolicy.issue(edition.title, edition.text, StorySource.BUNDLED, true, profile, language))
                 assertTrue(edition.text.contains("\n\n"))
@@ -50,8 +51,8 @@ class BundledCatalogTest {
         val base = library(); val profile = base.profiles[0].id
         val saved = BundledCatalog.saveCollection(base, profile, "radio", StoryLanguage.ENGLISH)
         val group = saved.groups.single()
-        assertEquals(10, saved.resolve(group.id).size)
-        assertEquals(10, group.entries.map { it.storyId }.distinct().size)
+        assertEquals(13, saved.resolve(group.id).size)
+        assertEquals(13, group.entries.map { it.storyId }.distinct().size)
         val resume = ListeningResume(group.id, group.entries[3].id, 1, 2000)
         val snapshot = DriveSnapshot(saved.copy(catalogLanguage = StoryLanguage.MARATHI, autoplay = false), TokenSize.MEDIUM, listOf(resume))
         assertEquals(snapshot, DriveSnapshotCodec.decode(DriveSnapshotCodec.encode(snapshot)))
@@ -95,7 +96,7 @@ class BundledCatalogTest {
         val story = saved.stories.first()
         val deleted = saved.delete(story.id)
         assertFalse(deleted.groups.single().entries.any { it.storyId == story.id })
-        assertEquals(10, BundledCatalog.stories.size)
+        assertEquals(13, BundledCatalog.stories.size)
         assertTrue(BundledCatalog.save(deleted, id, listOf(story.catalogId!!), story.language).stories.any { it.id == story.id })
     }
     @Test fun includedOrderIsFixedAndPersonalPlaylistsRemainEditable() {
@@ -114,5 +115,24 @@ class BundledCatalogTest {
         assertEquals(first, personal.moveEntry(playlist, first.id, 1).groups.last().entries.last())
         val removed = saved.delete(saved.stories.first().id)
         assertEquals(saved.stories.size, BundledCatalog.saveCollection(removed, profile, "ramayana", StoryLanguage.ENGLISH).stories.size)
+    }
+    @Test fun longPilotsPreserveLegacyCopiesAndNeverMasqueradeAsMarathi() {
+        val base = library(); val profile = base.profiles.first().id
+        var legacy = BundledCatalog.saveCollection(base, profile, "ramayana", StoryLanguage.MARATHI)
+        val oldStory = legacy.stories.first()
+        legacy = legacy.progress(oldStory.id, 20)
+        val before = legacy.stories.first()
+        val expanded = BundledCatalog.saveCollection(legacy, profile, "ramayana-long-v1", StoryLanguage.ENGLISH)
+        assertEquals(before, expanded.stories.first { it.id == before.id })
+        assertEquals(legacy.groups.single(), expanded.groups.first())
+        assertEquals(listOf("rama-long-bow-v1", "rama-long-jatayu-v1", "rama-long-ring-v1"), expanded.resolve(expanded.groups.last().id).map { it.second.catalogId })
+        assertEquals(expanded, LibraryCodec.decode(LibraryCodec.encode(expanded)))
+        assertTrue(BundledCatalog.available(BundledCatalog.collection("ramayana-long-v1"), base.profiles.first(), StoryLanguage.MARATHI).isEmpty())
+        assertThrows(IllegalArgumentException::class.java) { BundledCatalog.saveCollection(legacy, profile, "ramayana-long-v1", StoryLanguage.MARATHI) }
+        val forged = expanded.stories.last().copy(language = StoryLanguage.MARATHI)
+        assertFalse(BundledCatalog.matches(forged))
+        assertFalse(BundledCatalog.eligible(forged, base.profiles.first()))
+        assertEquals(10, BundledCatalog.saveCollection(base, profile, "radio", StoryLanguage.MARATHI).groups.single().entries.size)
+        assertThrows(IllegalArgumentException::class.java) { BundledCatalog.saveCollection(base, base.profiles.last().id, "ramayana-long-v1", StoryLanguage.ENGLISH) }
     }
 }

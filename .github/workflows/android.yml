@@ -65,6 +65,9 @@ jobs:
           g++ -std=c++17 -O2 -Wall -Wextra -Werror -Iapp/src/main/cpp app/src/test/cpp/generation_guard_test.cpp -o "$RUNNER_TEMP/generation-guard-tests"
           "$RUNNER_TEMP/generation-guard-tests"
 
+      - name: Verify bundled Ramayana manuscripts
+        run: python3 content/ramayana/pilots/export_catalog.py --check
+
       - name: Verify Gradle wrapper
         run: echo '81a82aaea5abcc8ff68b3dfcb58b3c3c429378efd98e7433460610fecd7ae45f  gradle/wrapper/gradle-wrapper.jar' | sha256sum --check --strict
 

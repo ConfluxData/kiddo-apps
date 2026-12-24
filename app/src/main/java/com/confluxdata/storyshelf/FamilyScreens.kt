@@ -275,7 +275,7 @@ import androidx.compose.ui.unit.sp
                     }
                     page == "catalog-collection" && catalogCollectionId != null -> {
                         val collection = BundledCatalog.collection(catalogCollectionId!!)
-                        val available = BundledCatalog.available(collection, selected)
+                        val available = BundledCatalog.available(collection, selected, catalogLanguage)
                         val isSaved = selected != null && available.isNotEmpty() && available.all { item ->
                             state.library.shelf(selected.id).any { it.id == item.savedId(selected.id, catalogLanguage) }
                         }

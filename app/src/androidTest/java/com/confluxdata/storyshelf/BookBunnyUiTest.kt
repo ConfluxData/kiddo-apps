@@ -143,4 +143,37 @@ class BookBunnyUiTest {
         assertEquals(StoryLanguage.MARATHI, LibraryStore(context).read().catalogLanguage)
         finish(activity)
     }
+    @Test(timeout = 180_000) fun longRamayanaPilotsAreReadableAndExplicitlyEnglishOnly() {
+        assertNull("The UI check must run offline", context.getSystemService(ConnectivityManager::class.java).activeNetwork)
+        shell("wm size 820x1800")
+        var library = FamilyLibrary().saveProfile(null, "Fictional Mira", 0, 6, 10)
+        val profile = library.profiles.single().id
+        library = BundledCatalog.saveCollection(library, profile, "ramayana", StoryLanguage.MARATHI)
+        library = library.progress(library.stories.first().id, 10)
+        val old = library.stories.toList()
+        LibraryStore(context).write(library)
+        val activity = launch()
+        waitFor("long Ramayana collection") { visible("Hello, Fictional Mira") }
+        click("Open Ramayana · Longer stories collection")
+        reveal("Play all stories")
+        screenshot("10-long-collection")
+        click("मराठी")
+        waitFor("explicit English-only edition") { visible("These stories are currently available in English only. Choose English above to read or listen.") }
+        assertFalse(visible("1. Sita and the Great Bow"))
+        click("English")
+        click("1. Sita and the Great Bow")
+        reveal("Read story")
+        waitFor("long story duration and detail") { visible("About 4–5 minutes at 1×. Length varies with the installed voice.") }
+        screenshot("11-long-story")
+        click("Read story")
+        waitFor("long reader") { visible("Sita and the Great Bow") && visible("Next page") }
+        screenshot("12-long-reader")
+        click("Next page")
+        waitFor("long reader progress") { LibraryStore(context).read().stories.any { it.catalogId == "rama-long-bow-v1" && it.position > 0 } }
+        val saved = LibraryStore(context).read()
+        old.forEach { story -> assertEquals(story, saved.stories.first { it.id == story.id }) }
+        assertEquals(1, saved.stories.count { it.catalogId == "rama-long-bow-v1" })
+        assertTrue(saved.stories.filter { it.catalogId?.startsWith("rama-long-") == true }.all { it.language == StoryLanguage.ENGLISH })
+        finish(activity)
+    }
 }

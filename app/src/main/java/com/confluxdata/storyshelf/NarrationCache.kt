@@ -12,6 +12,8 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -24,6 +26,7 @@ data class CachedNarration(val key: String, val storyId: String, val revision: I
     val durationMs get() = durations.sum()
 }
 class NarrationCache(private val context: Context) {
+    companion object { private val renderLock = Mutex() }
     private val root = File(context.cacheDir, "narration-v1").apply { mkdirs() }
     fun read(key: String): CachedNarration? = runCatching {
         require(key.matches(Regex("[a-f0-9]{64}")))
@@ -56,7 +59,9 @@ class NarrationCache(private val context: Context) {
         check(edit.commit()) { "Old listening progress couldn't be removed." }
     }
 
-    suspend fun render(stories: List<SavedStory>, progress: suspend (String) -> Unit): List<CachedNarration> = withContext(Dispatchers.IO) {
+    suspend fun render(stories: List<SavedStory>, progress: suspend (String) -> Unit,
+        storyReady: suspend (CachedNarration, Int) -> Unit = { _, _ -> }): List<CachedNarration> = withContext(Dispatchers.IO) {
+        renderLock.withLock {
         require(stories.isNotEmpty() && stories.size <= 30 && stories.all { it.approved && it.complete })
         root.listFiles()?.filter { it.name.startsWith("building-") }?.forEach { it.deleteRecursively() }
         val ready = CompletableDeferred<Int>()
@@ -134,12 +139,15 @@ class NarrationCache(private val context: Context) {
                             results += read(key) ?: error("Saved audio needs to be recreated.")
                         } finally { dir.deleteRecursively() }
                     }
+                    currentCoroutineContext().ensureActive()
+                    storyReady(results.last(), storyIndex)
                 }
             }
             results
         } finally {
             awaiting.values.forEach { it.cancel() }; awaiting.clear()
             tts.stop(); tts.shutdown()
+        }
         }
     }
 }

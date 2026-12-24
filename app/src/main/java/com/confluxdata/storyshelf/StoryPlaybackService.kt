@@ -108,6 +108,7 @@ class StoryPlaybackService : MediaSessionService() {
                                             putString("story", story.id); putString("profile", story.profileId)
                                             putLong("partDuration", narration.durations[index])
                                             putBoolean("lastPart", index == narration.durations.lastIndex)
+                                            putBoolean("laterEntries", queue != story.id && library.resolve(queue.orEmpty()).lastOrNull()?.first?.id != pieces[2])
                                             putBoolean("machineTranslated", story.machineTranslated)
                                         }).build()).build()
                             }
@@ -135,7 +136,7 @@ class StoryPlaybackService : MediaSessionService() {
     private fun saveResume() {
         val item = player.currentMediaItem ?: return
         val queue = item.mediaMetadata.extras?.getString("queue") ?: return
-        if (player.playbackState == Player.STATE_ENDED) {
+        if (player.playbackState == Player.STATE_ENDED && item.mediaMetadata.extras?.getBoolean("laterEntries", false) != true) {
             getSharedPreferences("listening-progress", MODE_PRIVATE).edit().remove("$queue/item").remove("$queue/position")
                 .remove("$queue/entry").remove("$queue/part").apply()
             return

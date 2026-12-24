@@ -83,39 +83,56 @@ class NarrationViewModel(application: Application) : AndroidViewModel(applicatio
             mutable.value = mutable.value.copy(error = "The audio player isn't connected yet. Try Listen again in a moment, or reopen BookBunny.")
             return
         }
-        if (task?.isActive == true || AudioGate.editing) return
+        if ((task?.isActive == true && mutable.value.preparing) || AudioGate.editing) return
         if (entries.isEmpty() || entries.any { (_, story) -> library.shelf(profile).none { it.id == story.id && it.revision == story.revision } }) {
             mutable.value = mutable.value.copy(error = "This queue has no stories ready to narrate."); return
         }
+        val previous = task
+        previous?.cancel()
         player.pause()
         autoplay(library.autoplay)
         val epoch = AudioGate.epoch
+        val prefs = getApplication<Application>().getSharedPreferences("listening-progress", Application.MODE_PRIVATE)
+        val last = prefs.getString("$queue/item", null)
+        val stableEntry = prefs.getString("$queue/entry", null) ?: last?.substringAfterLast('/')
+        val stablePart = prefs.getInt("$queue/part", 0)
+        val resumePosition = prefs.getLong("$queue/position", 0).coerceAtLeast(0)
+        val resumeStory = entries.indexOfFirst { it.first.id == stableEntry }.coerceAtLeast(0)
         mutable.value = mutable.value.copy(preparing = true, error = null, status = "Checking matching offline voices…")
         task = viewModelScope.launch {
+            var started = false
             try {
-                val audio = cache.render(entries.map { it.second }) { message ->
+                previous?.join()
+                mutable.value = mutable.value.copy(preparing = true, error = null, status = "Checking matching offline voices…")
+                val prepared = mutableListOf<MediaItem>()
+                cache.render(entries.map { it.second }, progress = { message ->
                     withContext(Dispatchers.Main.immediate) { mutable.value = mutable.value.copy(status = message) }
-                }
-                ensureActive()
-                check(epoch == AudioGate.epoch && !AudioGate.editing) { "The library changed. Select the story again." }
-                val items = entries.zip(audio).flatMap { (entry, narration) ->
-                    narration.durations.indices.map { index -> MediaItem.Builder()
-                        .setMediaId("${narration.key}/$index/${entry.first.id}")
-                        .setMediaMetadata(MediaMetadata.Builder().setExtras(Bundle().apply { putString("queue", queue) }).build()).build() }
-                }
-                val prefs = getApplication<Application>().getSharedPreferences("listening-progress", Application.MODE_PRIVATE)
-                val last = prefs.getString("$queue/item", null)
-                val stableEntry = prefs.getString("$queue/entry", null)
-                val stablePart = prefs.getInt("$queue/part", 0)
-                val exact = items.indexOfFirst { it.mediaId == last }
-                val restored = items.indexOfFirst { it.mediaId.substringAfterLast('/') == stableEntry &&
-                    it.mediaId.split('/').getOrNull(1)?.toIntOrNull() == stablePart }
-                val startIndex = (if (exact >= 0) exact else restored).coerceAtLeast(0)
-                val position = if (exact >= 0 || restored >= 0) prefs.getLong("$queue/position", 0).coerceAtLeast(0) else 0
-                player.setMediaItems(items, startIndex, position); player.prepare(); player.play()
+                }, storyReady = { narration, storyIndex ->
+                    withContext(Dispatchers.Main.immediate) {
+                        ensureActive()
+                        check(epoch == AudioGate.epoch && !AudioGate.editing) { "The library changed. Select the story again." }
+                        val entry = entries[storyIndex].first
+                        val items = narration.durations.indices.map { index -> MediaItem.Builder()
+                            .setMediaId("${narration.key}/$index/${entry.id}")
+                            .setMediaMetadata(MediaMetadata.Builder().setExtras(Bundle().apply { putString("queue", queue) }).build()).build() }
+                        prepared += items
+                        if (!started && storyIndex >= resumeStory) {
+                            val resume = StoryQueue.resume(prepared.map { it.mediaId }, last, stableEntry, stablePart, resumePosition)
+                            player.setMediaItems(prepared.toList(), resume.first, resume.second)
+                            player.prepare(); player.play(); started = true
+                            mutable.value = mutable.value.copy(preparing = false)
+                        } else if (started) {
+                            val nextIndex = player.mediaItemCount
+                            val awaitingNext = player.playbackState == Player.STATE_ENDED && player.playWhenReady
+                            player.addMediaItems(items)
+                            if (awaitingNext) { player.seekTo(nextIndex, 0); player.prepare(); player.play() }
+                        }
+                    }
+                })
                 mutable.value = mutable.value.copy(status = "Offline narration ready")
             } catch (e: CancellationException) {
-                mutable.value = mutable.value.copy(status = if (e is TimeoutCancellationException) "Audio preparation timed out. Try a shorter story." else "Audio preparation stopped. Tap Narrate to retry.")
+                mutable.value = mutable.value.copy(status = if (started) "Remaining audio preparation stopped. Prepared stories can still play."
+                    else if (e is TimeoutCancellationException) "Audio preparation timed out. Try a shorter story." else "Audio preparation stopped. Tap Narrate to retry.")
             } catch (e: Exception) {
                 mutable.value = mutable.value.copy(error = e.message ?: "Offline narration couldn't be prepared.")
             } finally { mutable.value = mutable.value.copy(preparing = false) }
@@ -147,11 +164,14 @@ class NarrationViewModel(application: Application) : AndroidViewModel(applicatio
     fun speed(speed: Float) { if (speed in listOf(.75f, 1f, 1.25f, 1.5f)) controller?.setPlaybackSpeed(speed) }
     fun timer(minutes: Int) { controller?.sendCustomCommand(SessionCommand(StoryPlaybackService.SLEEP, Bundle.EMPTY), Bundle().apply { putInt("minutes", minutes) }) }
     fun clearCache() {
-        if (mutable.value.preparing) return
+        if (task?.isActive == true) {
+            mutable.value = mutable.value.copy(error = "Audio is still being prepared. Stop playback before clearing cached audio."); return
+        }
+        val previous = task
         AudioGate.invalidate(); stop()
         task = viewModelScope.launch {
             mutable.value = mutable.value.copy(preparing = true, error = null, status = "Clearing cached audio…")
-            try { withContext(Dispatchers.IO) { cache.clear() }; mutable.value = mutable.value.copy(status = "Cached audio cleared. Stories are unchanged.") }
+            try { previous?.join(); withContext(Dispatchers.IO) { cache.clear() }; mutable.value = mutable.value.copy(status = "Cached audio cleared. Stories are unchanged.") }
             catch (_: Exception) { mutable.value = mutable.value.copy(error = "Some audio couldn't be cleared. Retry after playback stops.") }
             finally { mutable.value = mutable.value.copy(preparing = false) }
         }
