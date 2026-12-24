@@ -143,6 +143,25 @@ class BookBunnyUiTest {
         assertEquals(StoryLanguage.MARATHI, LibraryStore(context).read().catalogLanguage)
         finish(activity)
     }
+    @Test(timeout = 60_000) fun libraryReadersDoNotInterruptAtomicProgressWrites() {
+        var library = FamilyLibrary().saveProfile(null, "Fictional reader", 0, 6, 10)
+        val profile = library.profiles.single().id
+        library = BundledCatalog.save(library, profile, listOf("rama-long-bow-v1"), StoryLanguage.ENGLISH)
+        val id = library.stories.single().id
+        LibraryStore(context).write(library)
+        val executor = java.util.concurrent.Executors.newSingleThreadExecutor()
+        try {
+            val fixture = library
+            val writer = executor.submit { repeat(30) { LibraryStore(context).write(fixture.progress(id, it + 1)) } }
+            repeat(200) {
+                val copy = LibraryStore(context).read().stories.single()
+                assertEquals(id, copy.id)
+                assertTrue(copy.position in 0..30)
+            }
+            writer.get(20, java.util.concurrent.TimeUnit.SECONDS)
+            assertEquals(30, LibraryStore(context).read().stories.single().position)
+        } finally { executor.shutdownNow() }
+    }
     @Test(timeout = 180_000) fun longRamayanaPilotsAreReadableAndExplicitlyEnglishOnly() {
         assertNull("The UI check must run offline", context.getSystemService(ConnectivityManager::class.java).activeNetwork)
         shell("wm size 820x1800")

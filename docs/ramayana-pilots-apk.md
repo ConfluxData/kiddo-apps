@@ -16,9 +16,14 @@ User requested APK publication on 2026-12-24 after the three English manuscripts
 - Resume keeps the same entry/chunk when voice/cache IDs change; if chunk layout changes, it starts that saved story without applying the old chunk offset to a different section. A temporarily exhausted prepared queue retains its resume when the logical collection has more eligible entries. Autoplay/sleep/manual pause are respected when further audio arrives.
 - The existing five-minute aggregate synthesis timeout and roughly 256 MB cache guard remain. This is incremental **startup**, not a bounded look-ahead/LRU implementation or a guarantee that the future 120–150-minute season fits the cache. If remaining preparation stops, already prepared stories can play; reopen the collection to prepare/resume the rest. No voice is downloaded or substituted.
 
+## Reading-position storage fix
+
+The first CI run showed a page advancing on screen while its persisted position remained unchanged. Separate `LibraryStore` instances could open an `AtomicFile` while another instance was committing it. Android explicitly requires the caller to provide [mutual exclusion for AtomicFile](https://developer.android.com/reference/android/util/AtomicFile). Reads and writes now share a process-wide lock; the app's activity/service use the default process. An additional native test performs 30 progress writes while 200 reads use separate store instances, then checks the final persisted position. No storage format/location migration is needed.
+
 ## Validation
 
 - Local: lightweight manuscript/export/diff checks only. No local Android SDK, Gradle, emulator, NDK or Android build tools used.
-- GitHub Actions: compilation/JVM/native guards/lint/stable signing plus offline API 36 native UI checks requested. New native scenario covers English-only availability, longer reading/page persistence and unchanged old Marathi saved copies; existing starter/bilingual/profile flow retained.
+- GitHub Actions: compilation/JVM/native guards/lint/stable signing plus offline API 36 native UI checks requested. New native scenario covers English-only availability, longer reading/page persistence and unchanged old Marathi saved copies; existing starter/bilingual/profile flow retained, plus concurrent atomic-file reads/writes.
 - Actual speech synthesis/start latency/4–5-minute duration/pronunciation/background/timer on the physical phone: **NOT RUN**. Offline CI UI scenarios do not download a model or speech pack, generate audio or verify TTS behavior. No Drive/network/provider changes.
 - Exact source commit, CI result and APK/artifact evidence will be recorded after the run completes.
+- First [CI 51586182033](https://github.com/ConfluxData/kiddo-apps/actions/runs/51586182033), source `710234bbd06948e37c5c51b20af8947712203c4b`, failed the old starter reader's persisted-page assertion after 10m47s. Compilation, 109 JVM tests, native guards, lint and signing passed; the new longer-story native scenario passed. No installable artifact published. Evidence downloaded under `output/ci/ramayana-pilots-51586182033/`; storage synchronization fix above is included for the replacement run.
