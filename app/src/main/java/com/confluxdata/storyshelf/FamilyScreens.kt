@@ -77,7 +77,10 @@ import androidx.compose.ui.unit.sp
     }
     // Render the persisted selection: optimistic tags can be overwritten by an older
     // queued save when a reader switches languages quickly after saving a collection.
-    val changeCatalogLanguage: (StoryLanguage) -> Unit = { family.catalogLanguage(it) }
+    val changeCatalogLanguage: (StoryLanguage) -> Unit = { language ->
+        // Also refresh the tag for a no-op saved preference after viewing another edition.
+        family.catalogLanguage(language) { catalogLanguageTag = language.tag }
+    }
     var createTab by rememberSaveable { mutableStateOf("Generate") }
     var profilePicker by remember { mutableStateOf(false) }
     var profileEditor by remember { mutableStateOf(false) }
