@@ -51,6 +51,15 @@ import androidx.compose.ui.unit.sp
         }
     }
     Text("Included stories · no story model needed", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    if (PublisherRamayanaSeries.stories.isNotEmpty()) {
+        val seriesLanguage = requireNotNull(PublisherRamayanaSeries.language)
+        if (language == seriesLanguage) {
+            CollectionLane(BundledCatalog.collection("ramayana-series-v1"), profile, language, { collection("ramayana-series-v1") }, story)
+        } else PaperCard("New · Ramayana · 21 stories") {
+            Text("The reviewed series is available in ${seriesLanguage.label}, for ages 5+.")
+            TextButton(onClick = { changeLanguage(seriesLanguage); collection("ramayana-series-v1") }) { Text("Explore in ${seriesLanguage.label}") }
+        }
+    }
     if (language == StoryLanguage.ENGLISH) {
         CollectionLane(BundledCatalog.collection("ramayana-long-v1"), profile, language, { collection("ramayana-long-v1") }, story)
     } else {
@@ -116,7 +125,10 @@ import androidx.compose.ui.unit.sp
     Button(onClick = play, enabled = !busy && available.isNotEmpty(), modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Play all stories") }
     OutlinedButton(onClick = save, enabled = !busy && available.isNotEmpty(), modifier = Modifier.fillMaxWidth()) { Text(if (saved) "Saved to your bookshelf" else "Save collection") }
     if (profile == null) Text("Choose a profile when you read or listen. Each profile has its own age range and saved progress.", style = MaterialTheme.typography.bodySmall)
-    if (!supportsLanguage) Text("These stories are currently available in English only. Choose English above to read or listen.")
+    if (!supportsLanguage) {
+        val availableLanguage = BundledCatalog.languages.first { lang -> collection.storyIds.any { BundledCatalog.story(it).supports(lang) } }
+        Text("These stories are currently available in ${if (availableLanguage == StoryLanguage.ENGLISH) "English" else "Marathi"} only. Choose ${if (availableLanguage == StoryLanguage.ENGLISH) "English" else "Marathi"} above to read or listen.")
+    }
     else if (available.isEmpty()) Text("These stories are for an older age range. Animal tales include stories for little listeners.")
     collection.storyIds.map(BundledCatalog::story).filter { it.supports(language) }.forEachIndexed { index, item ->
         CatalogStoryRow(item, language, index + 1, item.available(profile, language), { story(item.id) })
@@ -140,8 +152,9 @@ import androidx.compose.ui.unit.sp
 @Composable internal fun CatalogStoryScreen(item: CatalogStory, language: StoryLanguage, profile: ChildProfile?, saved: Boolean,
     busy: Boolean, read: () -> Unit, listen: () -> Unit, save: () -> Unit, setupProfile: () -> Unit, remove: () -> Unit) {
     if (!item.supports(language)) {
-        Heading(item.english.title, "English edition")
-        Text("This story is available in English only. Return to its collection and choose English to read or listen.")
+        val availableLanguage = BundledCatalog.languages.first(item::supports)
+        Heading(item.edition(availableLanguage).title, "${availableLanguage.label} edition")
+        Text("This story is available in ${availableLanguage.label} only. Return to its collection and choose that language to read or listen.")
         return
     }
     val edition = item.edition(language)

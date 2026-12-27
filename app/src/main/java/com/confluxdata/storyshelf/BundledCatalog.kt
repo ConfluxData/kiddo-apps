@@ -4,11 +4,11 @@ import java.util.UUID
 
 data class CatalogEdition(val title: String, val text: String)
 data class CatalogStory(val id: String, val art: String, val minimumAge: Int, val credit: String,
-    val sourceUrl: String?, val english: CatalogEdition, val marathi: CatalogEdition?,
+    val sourceUrl: String?, val english: CatalogEdition?, val marathi: CatalogEdition?,
     val contentNote: String? = null, val estimatedMinutes: IntRange? = null) {
-    fun supports(language: StoryLanguage) = language == StoryLanguage.ENGLISH || (language == StoryLanguage.MARATHI && marathi != null)
+    fun supports(language: StoryLanguage) = (language == StoryLanguage.ENGLISH && english != null) || (language == StoryLanguage.MARATHI && marathi != null)
     fun edition(language: StoryLanguage): CatalogEdition = when (language) {
-        StoryLanguage.ENGLISH -> english
+        StoryLanguage.ENGLISH -> requireNotNull(english) { "This story is available in Marathi only." }
         StoryLanguage.MARATHI -> requireNotNull(marathi) { "This story is available in English only." }
         else -> error("This collection is available in English and Marathi.")
     }
@@ -309,8 +309,10 @@ object BundledCatalog {
 
                 मग दोघी मिळून घरी जातात. त्यांच्या पायांवरून पाणी टपकते. टप, टप!
             """.trimIndent())),
-    ) + RamayanaPilots.stories
-    val collections = listOf(
+    ) + RamayanaPilots.stories + PublisherRamayanaSeries.stories
+    val collections = (if (PublisherRamayanaSeries.stories.isEmpty()) emptyList() else listOf(
+        CatalogCollection("ramayana-series-v1", "Ramayana · 21 stories", "The reviewed Marathi series · Read or listen in order", "ramayana", PublisherRamayanaSeries.stories.map { it.id })
+    )) + listOf(
         CatalogCollection("ramayana-long-v1", "Ramayana · Longer stories", "Three English adventures · about 4–5 minutes each", "ramayana", RamayanaPilots.stories.map { it.id }),
         CatalogCollection("ramayana", "Ramayana", "Journeys, friendship and coming home", "ramayana", listOf("rama-bow", "hanuman-leap", "rama-home")),
         CatalogCollection("mahabharata", "Mahabharata", "Small lessons from a great epic", "mahabharata", listOf("maha-aim", "maha-bhima")),

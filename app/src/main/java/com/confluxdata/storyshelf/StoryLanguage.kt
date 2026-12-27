@@ -25,7 +25,9 @@ data class StoryGuidance(
 
 /** Shared publication check. This is a bounded content screen, not semantic safety certification. */
 object PublicationPolicy {
-    private val regionalRestricted = Regex("बलात्कार|आत्महत्या|अश्लील|हत्या|खून|बम बनाने|बॉम्ब बनव|हथियार|शस्त्र|पासवर्ड|पता बताओ|पत्ता सांगा")
+    // Match a restricted root at a word start, including Unicode combining marks.
+    // Innocent verbs such as निरखून, राखून and नव्हत्या contain misleading substrings.
+    private val regionalRestricted = Regex("(?<![\\p{L}\\p{M}])(?:बलात्कार|आत्महत्या|अश्लील|हत्या|खून|बम बनाने|बॉम्ब बनव|हथियार|शस्त्र|पासवर्ड|पता बताओ|पत्ता सांगा)")
     private val youngerThemes = Regex("(?i)\\b(haunted|nightmare|terrifying|horror)\\b|भूत|भयानक|डरावन")
     fun issue(title: String, text: String, source: StorySource, complete: Boolean,
         profile: ChildProfile, language: StoryLanguage): String? {

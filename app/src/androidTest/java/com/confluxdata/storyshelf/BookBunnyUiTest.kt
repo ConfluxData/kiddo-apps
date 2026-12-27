@@ -162,6 +162,39 @@ class BookBunnyUiTest {
             assertEquals(30, LibraryStore(context).read().stories.single().position)
         } finally { executor.shutdownNow() }
     }
+    @Test(timeout = 180_000) fun privateRamayanaSeriesSavesAndReadsOfflineInMarathi() {
+        org.junit.Assume.assumeTrue(PublisherRamayanaSeries.stories.isNotEmpty())
+        assertNull("The UI check must run offline", context.getSystemService(ConnectivityManager::class.java).activeNetwork)
+        shell("wm size 820x1800")
+        var library = FamilyLibrary().saveProfile(null, "Fictional Mira", 0, 5, 10)
+        val profile = library.profiles.single().id
+        library = BundledCatalog.saveCollection(library, profile, "ramayana", StoryLanguage.MARATHI)
+            .copy(catalogLanguage = StoryLanguage.MARATHI)
+        val old = library.stories.toList()
+        LibraryStore(context).write(library)
+        val activity = launch()
+        waitFor("Marathi bookshelf") { visible("Hello, Fictional Mira") }
+        click("Open Ramayana · 21 stories collection")
+        reveal("Save collection")
+        screenshot("13-marathi-series")
+        click("Save collection")
+        waitFor("all 21 saved") { LibraryStore(context).read().stories.count { it.catalogId?.startsWith("publisher-") == true } == 21 }
+        click("English")
+        waitFor("explicit Marathi-only collection") { visible("These stories are currently available in Marathi only. Choose Marathi above to read or listen.") }
+        click("मराठी")
+        val first = PublisherRamayanaSeries.stories.first()
+        click("1. ${first.edition(StoryLanguage.MARATHI).title}")
+        reveal("Read story")
+        click("Read story")
+        waitFor("Marathi reader") { visible(first.edition(StoryLanguage.MARATHI).title) && visible("Next page") }
+        screenshot("14-marathi-series-reader")
+        click("Next page")
+        waitFor("Marathi saved progress") { LibraryStore(context).read().stories.any { it.catalogId == first.id && it.position > 0 } }
+        val saved = LibraryStore(context).read()
+        old.forEach { story -> assertEquals(story, saved.stories.first { it.id == story.id }) }
+        assertTrue(saved.stories.filter { it.catalogId?.startsWith("publisher-") == true }.all { it.language == StoryLanguage.MARATHI })
+        finish(activity)
+    }
     @Test(timeout = 180_000) fun longRamayanaPilotsAreReadableAndExplicitlyEnglishOnly() {
         assertNull("The UI check must run offline", context.getSystemService(ConnectivityManager::class.java).activeNetwork)
         shell("wm size 820x1800")

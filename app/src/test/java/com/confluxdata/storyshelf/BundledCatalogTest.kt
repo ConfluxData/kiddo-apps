@@ -9,9 +9,9 @@ class BundledCatalogTest {
         .saveProfile(null, "Little reader", 1, 1, 3)
 
     @Test fun everyEditionPassesPublicationAndHasProvenance() {
-        assertEquals(13, BundledCatalog.stories.size)
-        assertEquals(13, BundledCatalog.stories.map { it.id }.distinct().size)
-        assertEquals(23, BundledCatalog.stories.sumOf { item -> BundledCatalog.languages.count(item::supports) })
+        assertEquals(13 + PublisherRamayanaSeries.stories.size, BundledCatalog.stories.size)
+        assertEquals(13 + PublisherRamayanaSeries.stories.size, BundledCatalog.stories.map { it.id }.distinct().size)
+        assertEquals(23 + PublisherRamayanaSeries.stories.size, BundledCatalog.stories.sumOf { item -> BundledCatalog.languages.count(item::supports) })
         val profile = library().profiles.first()
         BundledCatalog.stories.forEach { item ->
             assertTrue(item.credit.contains("BookBunny"))
@@ -96,7 +96,7 @@ class BundledCatalogTest {
         val story = saved.stories.first()
         val deleted = saved.delete(story.id)
         assertFalse(deleted.groups.single().entries.any { it.storyId == story.id })
-        assertEquals(13, BundledCatalog.stories.size)
+        assertEquals(13 + PublisherRamayanaSeries.stories.size, BundledCatalog.stories.size)
         assertTrue(BundledCatalog.save(deleted, id, listOf(story.catalogId!!), story.language).stories.any { it.id == story.id })
     }
     @Test fun includedOrderIsFixedAndPersonalPlaylistsRemainEditable() {
@@ -132,7 +132,7 @@ class BundledCatalogTest {
         val forged = expanded.stories.last().copy(language = StoryLanguage.MARATHI)
         assertFalse(BundledCatalog.matches(forged))
         assertFalse(BundledCatalog.eligible(forged, base.profiles.first()))
-        assertEquals(10, BundledCatalog.saveCollection(base, profile, "radio", StoryLanguage.MARATHI).groups.single().entries.size)
+        assertEquals(10 + PublisherRamayanaSeries.stories.size, BundledCatalog.saveCollection(base, profile, "radio", StoryLanguage.MARATHI).groups.single().entries.size)
         assertThrows(IllegalArgumentException::class.java) { BundledCatalog.saveCollection(base, base.profiles.last().id, "ramayana-long-v1", StoryLanguage.ENGLISH) }
     }
 }

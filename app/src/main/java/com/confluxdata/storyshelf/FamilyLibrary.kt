@@ -45,7 +45,7 @@ data class FamilyLibrary(
         require(groups.size <= 100 && groups.map { it.id }.distinct().size == groups.size)
         require(groups.all { g ->
             profiles.any { it.id == g.profileId } && g.title.isNotBlank() && g.title.length <= 60 &&
-                g.entries.size <= 30 && g.entries.map { it.id }.distinct().size == g.entries.size &&
+                g.entries.size <= (if (BundledCatalog.isCollection(g)) 64 else 30) && g.entries.map { it.id }.distinct().size == g.entries.size &&
                 g.entries.all { e -> stories.any { it.id == e.storyId && it.profileId == g.profileId } } &&
                 (g.readingEntry == null || g.entries.any { it.id == g.readingEntry }) &&
                 (g.kind == GroupKind.PLAYLIST || g.entries.map { it.storyId }.distinct().size == g.entries.size)
