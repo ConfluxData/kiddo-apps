@@ -33,6 +33,11 @@ class BookBunnyUiTest {
             SystemClock.sleep(100)
         }
         screenshot("failure")
+        File(context.filesDir, "bookbunny-ui/failure-tree.txt").writeText(nodes().joinToString("\n") { node ->
+            val bounds = Rect().also(node::getBoundsInScreen)
+            "text=${node.text} description=${node.contentDescription} visible=${node.isVisibleToUser} " +
+                "clickable=${node.isClickable} scrollable=${node.isScrollable} bounds=$bounds actions=${node.actionList}"
+        })
         error("UI timeout: $description. Visible: ${nodes().mapNotNull { it.text }.joinToString(" | ")}")
     }
     private fun visible(text: String) = nodes().any { it.text?.toString() == text }
@@ -41,10 +46,18 @@ class BookBunnyUiTest {
     private fun settle() { instrumentation.waitForIdleSync(); SystemClock.sleep(250) }
     private fun back() { settle(); shell("input keyevent 4"); settle() }
     private fun scrollDown() {
+        // Target the tall vertical viewport, rather than a horizontal story row
+        // under the centre-screen swipe. Short swipes there can be consumed.
+        val viewport = nodes().filter { it.isScrollable && it.isVisibleToUser }
+            .maxByOrNull { node -> Rect().also(node::getBoundsInScreen).height() }
+        if (viewport?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) == true) {
+            settle()
+            return
+        }
         val bounds = Rect()
         instrumentation.uiAutomation.rootInActiveWindow?.getBoundsInScreen(bounds)
         if (bounds.isEmpty) return
-        val x = bounds.centerX()
+        val x = bounds.left + 20 // Inside the vertical viewport's margin, outside story cards.
         val from = bounds.top + (bounds.height() * .72).toInt()
         val to = bounds.top + (bounds.height() * .60).toInt()
         shell("input swipe $x $from $x $to 900")
