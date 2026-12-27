@@ -88,12 +88,16 @@ class BookBunnyUiTest {
         // enters the accessibility tree. Tap the visible See all beside its heading.
         waitFor("open $title collection") {
             val current = nodes()
+            val viewportBounds = current.filter { it.isScrollable && it.isVisibleToUser }
+                .map { node -> Rect().also(node::getBoundsInScreen) }.maxByOrNull { it.height() }
+                ?: Rect().also { instrumentation.uiAutomation.rootInActiveWindow?.getBoundsInScreen(it) }
             val heading = current.firstOrNull { it.text?.toString() == title && it.isVisibleToUser }
             val headingBounds = Rect().also { heading?.getBoundsInScreen(it) }
             val target = current.firstOrNull { node ->
                 val bounds = Rect().also(node::getBoundsInScreen)
                 node.text?.toString() == "See all ›" && node.isVisibleToUser &&
                     !headingBounds.isEmpty && !bounds.isEmpty &&
+                    viewportBounds.contains(bounds.centerX(), bounds.centerY()) &&
                     bounds.centerY() in headingBounds.top..headingBounds.bottom
             }
             if (target == null) { scrollDown(); false } else {
