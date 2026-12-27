@@ -51,6 +51,8 @@ class BookBunnyUiTest {
         val viewport = nodes().filter { it.isScrollable && it.isVisibleToUser }
             .maxByOrNull { node -> Rect().also(node::getBoundsInScreen).height() }
         if (viewport?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) == true) {
+            // Main-thread idle alone does not wait for accessibility scroll animation.
+            instrumentation.uiAutomation.waitForIdle(750, 5_000)
             settle()
             return
         }
@@ -95,6 +97,14 @@ class BookBunnyUiTest {
                     bounds.centerY() in headingBounds.top..headingBounds.bottom
             }
             if (target == null) { scrollDown(); false } else {
+                var actionNode = target
+                repeat(8) {
+                    if (actionNode.isClickable && actionNode.isEnabled &&
+                        actionNode.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return@waitFor true
+                    actionNode = actionNode.parent ?: return@repeat
+                }
+                instrumentation.uiAutomation.waitForIdle(750, 5_000)
+                target.refresh()
                 val bounds = Rect().also(target::getBoundsInScreen)
                 shell("input tap ${bounds.centerX()} ${bounds.centerY()}")
                 true
