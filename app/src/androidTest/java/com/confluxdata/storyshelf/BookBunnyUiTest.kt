@@ -67,6 +67,28 @@ class BookBunnyUiTest {
             false
         }
     }
+    private fun openCollection(title: String) {
+        settle()
+        // Compose's merged button description can be absent after an offscreen lane
+        // enters the accessibility tree. Tap the visible See all beside its heading.
+        waitFor("open $title collection") {
+            val current = nodes()
+            val heading = current.firstOrNull { it.text?.toString() == title && it.isVisibleToUser }
+            val headingBounds = Rect().also { heading?.getBoundsInScreen(it) }
+            val target = current.firstOrNull { node ->
+                val bounds = Rect().also(node::getBoundsInScreen)
+                node.text?.toString() == "See all ›" && node.isVisibleToUser &&
+                    !headingBounds.isEmpty && !bounds.isEmpty &&
+                    bounds.centerY() in headingBounds.top..headingBounds.bottom
+            }
+            if (target == null) { scrollDown(); false } else {
+                val bounds = Rect().also(target::getBoundsInScreen)
+                shell("input tap ${bounds.centerX()} ${bounds.centerY()}")
+                true
+            }
+        }
+        waitFor("opened $title collection") { visible(title) && visible("Play all stories") }
+    }
     private fun screenshot(name: String) {
         instrumentation.waitForIdleSync()
         val file = File(context.filesDir, "bookbunny-ui/$name.png").apply { parentFile?.mkdirs() }
@@ -96,7 +118,7 @@ class BookBunnyUiTest {
         activity = launch()
         waitFor("profile library") { visible("Hello, Fictional Mira") }
         screenshot("02-bookshelf")
-        click("Open Ramayana collection")
+        openCollection("Ramayana")
         reveal("Play all stories")
         screenshot("03-collection")
         click("1. Rama and the Great Bow")
@@ -174,7 +196,7 @@ class BookBunnyUiTest {
         LibraryStore(context).write(library)
         val activity = launch()
         waitFor("Marathi bookshelf") { visible("Hello, Fictional Mira") }
-        click("Open Ramayana · 21 stories collection")
+        openCollection("Ramayana · 21 stories")
         reveal("Save collection")
         screenshot("13-marathi-series")
         click("Save collection")
@@ -210,7 +232,7 @@ class BookBunnyUiTest {
         LibraryStore(context).write(library)
         val activity = launch()
         waitFor("long Ramayana collection") { visible("Hello, Fictional Mira") }
-        click("Open Ramayana · Longer stories collection")
+        openCollection("Ramayana · Longer stories")
         reveal("Play all stories")
         screenshot("10-long-collection")
         click("मराठी")
