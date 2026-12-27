@@ -75,7 +75,9 @@ import androidx.compose.ui.unit.sp
     LaunchedEffect(state.ready, state.library.catalogLanguage) {
         if (state.ready) catalogLanguageTag = state.library.catalogLanguage.tag
     }
-    val changeCatalogLanguage: (StoryLanguage) -> Unit = { catalogLanguageTag = it.tag; family.catalogLanguage(it) }
+    // Render the persisted selection: optimistic tags can be overwritten by an older
+    // queued save when a reader switches languages quickly after saving a collection.
+    val changeCatalogLanguage: (StoryLanguage) -> Unit = { family.catalogLanguage(it) }
     var createTab by rememberSaveable { mutableStateOf("Generate") }
     var profilePicker by remember { mutableStateOf(false) }
     var profileEditor by remember { mutableStateOf(false) }

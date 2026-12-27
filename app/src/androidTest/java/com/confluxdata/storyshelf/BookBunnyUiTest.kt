@@ -182,6 +182,10 @@ class BookBunnyUiTest {
         click("English")
         waitFor("explicit Marathi-only collection") { visible("These stories are currently available in Marathi only. Choose Marathi above to read or listen.") }
         click("मराठी")
+        waitFor("confirmed Marathi selection") {
+            LibraryStore(context).read().catalogLanguage == StoryLanguage.MARATHI &&
+                visible("21 for this profile · ${StoryLanguage.MARATHI.label}")
+        }
         val first = PublisherRamayanaSeries.stories.first()
         click("1. ${first.edition(StoryLanguage.MARATHI).title}")
         reveal("Read story")
