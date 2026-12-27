@@ -97,7 +97,7 @@ class BookBunnyUiTest {
                     bounds.centerY() in headingBounds.top..headingBounds.bottom
             }
             if (target == null) { scrollDown(); false } else {
-                var actionNode = target
+                var actionNode: AccessibilityNodeInfo = requireNotNull(target)
                 repeat(8) {
                     if (actionNode.isClickable && actionNode.isEnabled &&
                         actionNode.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return@waitFor true
