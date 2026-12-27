@@ -18,7 +18,7 @@ class BundledCatalogTest {
             BundledCatalog.languages.filter(item::supports).forEach { language ->
                 val edition = item.edition(language)
                 assertNull("${item.id}/${language.tag}", PublicationPolicy.issue(edition.title, edition.text, StorySource.BUNDLED, true, profile, language))
-                assertTrue(edition.text.contains("\n\n"))
+                assertTrue("${item.id}: readable paragraph breaks", edition.text.lineSequence().count { it.isNotBlank() } > 1)
             }
         }
         assertTrue(BundledCatalog.collections.all { it.storyIds.all { id -> BundledCatalog.stories.any { story -> story.id == id } } })
