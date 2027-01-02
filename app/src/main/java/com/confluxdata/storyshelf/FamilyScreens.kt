@@ -33,12 +33,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
-@Composable fun FamilyApp(family: FamilyViewModel, lab: StoryLabViewModel, narration: NarrationViewModel, drive: DriveViewModel) {
+@Composable fun FamilyApp(family: FamilyViewModel, lab: StoryLabViewModel, narration: NarrationViewModel, drive: DriveViewModel, updates: AppUpdates) {
     val appName = stringResource(R.string.app_name)
     val state by family.state.collectAsState()
     val engine by lab.state.collectAsState()
     val audio by narration.state.collectAsState()
     val cloud by drive.state.collectAsState()
+    val appUpdate by updates.state.collectAsState()
+    LaunchedEffect(Unit) { updates.opened() }
     val activity = LocalContext.current.findActivity()
     val authorization = remember(activity) { activity?.let { Identity.getAuthorizationClient(it) } }
     val googlePermission = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
@@ -218,7 +220,7 @@ import androidx.compose.ui.unit.sp
                         NavigationBarItem(selected = section == route, onClick = { family.clearError(); section = route; page = route },
                             colors = NavigationBarItemDefaults.colors(selectedIconColor = MaterialTheme.colorScheme.primary,
                                 selectedTextColor = MaterialTheme.colorScheme.primary, indicatorColor = MaterialTheme.colorScheme.primaryContainer),
-                            icon = { Text(icon, fontSize = 24.sp) }, label = { Text(label) })
+                            icon = { Text(icon, fontSize = 24.sp) }, label = { Text(if (route == "settings" && appUpdate.available != null) "Settings · Update" else label) })
                     }
                 }
             } },
@@ -380,12 +382,38 @@ import androidx.compose.ui.unit.sp
                     }
                     page == "settings" -> {
                         Heading("Settings", "Make $appName comfortable for you")
+                        appUpdate.available?.let { release ->
+                            PaperCard("BookBunny update available") {
+                                Text("Version ${release.versionName} · Stories ${release.catalogVersion}")
+                                TextButton(onClick = { page = "updates" }) { Text("See update") }
+                            }
+                        }
                         listOf("profiles" to "Profiles & age ranges", "models" to "Free story model", "storage" to "Storage & Google Drive",
-                            "reading" to "Reading appearance", "voice" to "Voice & audio", "credits" to "Premium & credits", "about" to "Help & about").forEach { (route, title) ->
+                            "reading" to "Reading appearance", "voice" to "Voice & audio", "updates" to "App & story updates", "credits" to "Premium & credits", "about" to "Help & about").forEach { (route, title) ->
                             OutlinedButton(onClick = { page = route }, modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp)) {
                                 Text(title, modifier = Modifier.weight(1f)); Text("›")
                             }
                         }
+                    }
+                    page == "updates" -> {
+                        val context = LocalContext.current
+                        var openError by remember { mutableStateOf(false) }
+                        Heading("App & story updates", "Keep your included stories up to date")
+                        Text("App ${BuildConfig.VERSION_NAME} · Build ${BuildConfig.VERSION_CODE}")
+                        Text("Included stories: ${PublisherCatalog.snapshot.version}")
+                        Text("Updates include new stories in a new app version. Your saved stories stay on this phone.")
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Check when app opens", Modifier.weight(1f))
+                            Switch(checked = appUpdate.automatic, onCheckedChange = updates::automatic)
+                        }
+                        Text("Checks a small public file on GitHub at most once a day. GitHub receives your network address; no profiles, stories or library data are sent. Reading works offline.", style = MaterialTheme.typography.bodySmall)
+                        OutlinedButton(onClick = updates::check, enabled = !appUpdate.checking) { Text(if (appUpdate.checking) "Checking…" else "Check for updates") }
+                        appUpdate.message?.let { Text(it) }
+                        appUpdate.available?.let { release ->
+                            Button(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(release.url))) }.onFailure { openError = true } }) { Text("Open BookBunny update") }
+                            Text("Your browser opens the release page. Android asks before installing the new APK.")
+                        }
+                        if (openError) Text("Couldn't open the browser. Try again when a browser is available.")
                     }
                     page == "models" -> {
                         Heading("Free story model", "Set up once, then create offline")
@@ -446,7 +474,7 @@ import androidx.compose.ui.unit.sp
                         Heading(appName, "Stories to read, listen to and keep together")
                         Text("Explore included stories, read at your own pace or listen to a collection. Create an original adventure with an optional local model, or use Bring your story. Each profile keeps its own bookshelf.")
                         Text("Content checks are limited and do not guarantee that every story is suitable. This is a family prototype.", style = MaterialTheme.typography.bodySmall)
-                        Text("Version 0.17 · Android 16+ · Includes English and Marathi starter editions, three longer Ramayana stories in English${if (PublisherRamayanaSeries.stories.isNotEmpty()) ", and 21 reviewed Ramayana stories in Marathi" else ""}. Story credits are on each included story. Optional local model powered by llama.cpp and Qwen; model files retain their Apache 2.0 licence.", style = MaterialTheme.typography.bodySmall)
+                        Text("Version ${BuildConfig.VERSION_NAME} · Android 16+ · Included catalog ${PublisherCatalog.snapshot.version}. Story credits are on each included story. Optional local model powered by llama.cpp and Qwen; model files retain their Apache 2.0 licence.", style = MaterialTheme.typography.bodySmall)
                     }
                 }
                 Spacer(Modifier.height(12.dp))

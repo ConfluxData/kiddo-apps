@@ -25,3 +25,5 @@ StoryShelf_Codex_Starter_v*.zip
 third_party/llama.cpp/
 .cxx/
 **/.cxx/
+/app/src/main/assets/bookbunny/
+**/__pycache__/

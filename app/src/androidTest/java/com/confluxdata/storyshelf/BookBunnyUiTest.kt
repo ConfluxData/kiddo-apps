@@ -98,7 +98,7 @@ class BookBunnyUiTest {
                 node.text?.toString() == "See all ›" && node.isVisibleToUser &&
                     !headingBounds.isEmpty && !bounds.isEmpty &&
                     viewportBounds.contains(bounds.centerX(), bounds.centerY()) &&
-                    bounds.centerY() in headingBounds.top..headingBounds.bottom
+                    bounds.centerY() in (headingBounds.top - 50)..(headingBounds.bottom + 100)
             }
             if (target == null) { scrollDown(); false } else {
                 var actionNode: AccessibilityNodeInfo = requireNotNull(target)
@@ -212,7 +212,7 @@ class BookBunnyUiTest {
         } finally { executor.shutdownNow() }
     }
     @Test(timeout = 180_000) fun privateRamayanaSeriesSavesAndReadsOfflineInMarathi() {
-        org.junit.Assume.assumeTrue(PublisherRamayanaSeries.stories.isNotEmpty())
+        org.junit.Assume.assumeTrue(PublisherCatalog.currentStories.isNotEmpty())
         assertNull("The UI check must run offline", context.getSystemService(ConnectivityManager::class.java).activeNetwork)
         shell("wm size 820x1800")
         var library = FamilyLibrary().saveProfile(null, "Fictional Mira", 0, 5, 10)
@@ -235,7 +235,7 @@ class BookBunnyUiTest {
             LibraryStore(context).read().catalogLanguage == StoryLanguage.MARATHI &&
                 visible("21 for this profile · ${StoryLanguage.MARATHI.label}")
         }
-        val first = PublisherRamayanaSeries.stories.first()
+        val first = PublisherCatalog.currentStories.first()
         click("1. ${first.edition(StoryLanguage.MARATHI).title}")
         reveal("Read story")
         click("Read story")

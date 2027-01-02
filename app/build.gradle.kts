@@ -14,8 +14,10 @@ android {
         applicationId = "com.confluxdata.storyshelf"
         minSdk = 36
         targetSdk = 36
-        versionCode = 17
-        versionName = "0.17"
+        versionCode = providers.environmentVariable("BOOKBUNNY_VERSION_CODE").orNull?.toInt() ?: 18
+        versionName = "0.18"
+        buildConfigField("boolean", "CATALOG_REQUIRED", (System.getenv("BOOKBUNNY_CATALOG_REQUIRED") == "true").toString())
+        buildConfigField("String", "UPDATE_MANIFEST_URL", "\"https://raw.githubusercontent.com/ConfluxData/kiddo-apps/master/updates/latest.json\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk {
             abiFilters += if (providers.gradleProperty("ciTranslationCheck").orNull == "true") "x86_64" else "arm64-v8a"
@@ -46,7 +48,9 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
+    sourceSets.getByName("test").resources.srcDir("src/main/assets")
 
     externalNativeBuild {
         cmake {
