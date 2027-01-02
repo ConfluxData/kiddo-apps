@@ -5,7 +5,12 @@ import java.io.InputStream
 
 data class PublisherSnapshot(val version: String = "starter", val sha256: String = "", val source: String = "",
     val stories: List<CatalogStory> = emptyList(), val currentIds: Set<String> = emptySet(),
-    val collections: List<CatalogCollection> = emptyList())
+    val collections: List<CatalogCollection> = emptyList()) {
+    val currentStories by lazy {
+        val byId = stories.associateBy { it.id }
+        collections.flatMap { it.storyIds }.distinct().map { byId.getValue(it) }
+    }
+}
 
 /** Bundled, verified data only. No network, translation, or model execution. */
 object PublisherCatalog {
@@ -16,7 +21,7 @@ object PublisherCatalog {
     }
     val snapshot get() = installed ?: classpath
     val stories get() = snapshot.stories
-    val currentStories get() = stories.filter { it.id in snapshot.currentIds }
+    val currentStories get() = snapshot.currentStories
     fun initialize(open: () -> InputStream?) { installed = open()?.use { parse(read(it)) } ?: PublisherSnapshot() }
     private fun read(input: InputStream): String {
         val bytes = input.readNBytes(20 * 1024 * 1024 + 1)

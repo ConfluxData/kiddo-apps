@@ -372,7 +372,7 @@ object BundledCatalog {
         val groupId = groupId(profile, collectionId, language)
         val old = next.groups.firstOrNull { it.id == groupId }
         val entries = ids.map { StoryEntry(stableId("entry/$groupId/$it"), story(it).savedId(profile, language)) }
-        val allIds = if (collectionId == "radio") stories.map { it.id } else collection(collectionId).storyIds
+        val allIds = if (collectionId == "radio") (featuredStories + stories).distinctBy { it.id }.map { it.id } else collection(collectionId).storyIds
         val canonical = allIds.map { StoryEntry(stableId("entry/$groupId/$it"), story(it).savedId(profile, language)) }
         val title = old?.title ?: if (collectionId == "radio") "Story Radio · ${language.label}" else "${collection(collectionId).title} · ${language.label}"
         require(old == null || (old.profileId == profile && old.kind == GroupKind.COLLECTION && old.title == title &&

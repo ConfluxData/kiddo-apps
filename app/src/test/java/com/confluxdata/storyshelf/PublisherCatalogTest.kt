@@ -37,6 +37,18 @@ class PublisherCatalogTest {
             { it.getJSONArray("editions").getJSONObject(1).put("revision", 1) }
         )) assertThrows(IllegalArgumentException::class.java) { val d = fixture(); change(d); PublisherCatalog.parse(d.toString()) }
     }
+    @Test fun radioFollowsPublishedLaneOrderRatherThanUuidOrArchiveOrder() {
+        val root = fixture()
+        root.getJSONArray("editions").getJSONObject(1).put("order", 2)
+        val next = JSONObject(root.getJSONArray("editions").getJSONObject(1).toString())
+            .put("editionId", "00000000-0000-4000-8000-000000000002").put("revision", 1).put("order", 1)
+        root.getJSONArray("editions").put(next)
+        root.getJSONArray("current").put("00000000-0000-4000-8000-000000000002:r1")
+        val parsed = PublisherCatalog.parse(root.toString())
+        assertEquals("publisher-00000000-0000-4000-8000-000000000002-r1", parsed.currentStories.first().id)
+        assertEquals(parsed.collections.single().storyIds, parsed.currentStories.map { it.id })
+        assertEquals(3, parsed.stories.size)
+    }
     @Test fun realPrivateAssetKeepsSavedIdsProgressAndOfflineEligibility() {
         if (System.getenv("BOOKBUNNY_CATALOG_REQUIRED") == "true") assertTrue(PublisherCatalog.stories.isNotEmpty())
         assumeTrue(PublisherCatalog.stories.isNotEmpty())
@@ -52,5 +64,7 @@ class PublisherCatalogTest {
         assertTrue(BundledCatalog.matches(saved.stories.single()))
         assertFalse(BundledCatalog.matches(saved.stories.single().copy(text = "Altered text")))
         assertEquals(BundledCatalog.stableId("story/$id/${story.id}/${language.tag}/1"), saved.stories.single().id)
+        val radio = BundledCatalog.saveCollection(saved, id, "radio", language)
+        assertEquals(radio, BundledCatalog.saveCollection(radio, id, "radio", language))
     }
 }
