@@ -21,6 +21,7 @@ class BookBunnyUiTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context get() = instrumentation.targetContext
     private fun nodes(): List<AccessibilityNodeInfo> {
+        instrumentation.uiAutomation.clearCache()
         val root = instrumentation.uiAutomation.rootInActiveWindow ?: return emptyList()
         fun walk(node: AccessibilityNodeInfo): List<AccessibilityNodeInfo> = listOf(node) +
             (0 until node.childCount).flatMap { node.getChild(it)?.let(::walk).orEmpty() }
@@ -84,38 +85,32 @@ class BookBunnyUiTest {
     }
     private fun openCollection(title: String) {
         settle()
-        // Compose's merged button description can be absent after an offscreen lane
-        // enters the accessibility tree. Tap the visible See all beside its heading.
-        waitFor("open $title collection") {
+        // Offscreen Compose nodes can acknowledge ACTION_CLICK without navigation.
+        // Use fresh semantic bounds and a real touch; success means the page opened.
+        waitFor("opened $title collection") {
             val current = nodes()
+            if (current.any { it.text?.toString() == title } && current.any { it.text?.toString() == "Play all stories" }) return@waitFor true
             val viewportBounds = current.filter { it.isScrollable && it.isVisibleToUser }
                 .map { node -> Rect().also(node::getBoundsInScreen) }.maxByOrNull { it.height() }
                 ?: Rect().also { instrumentation.uiAutomation.rootInActiveWindow?.getBoundsInScreen(it) }
-            val heading = current.firstOrNull { it.text?.toString() == title && it.isVisibleToUser }
-            val headingBounds = Rect().also { heading?.getBoundsInScreen(it) }
             val target = current.firstOrNull { node ->
                 val bounds = Rect().also(node::getBoundsInScreen)
-                (node.contentDescription?.toString() == "Open $title collection" ||
-                    (node.text?.toString() == "See all ›" && !headingBounds.isEmpty && bounds.centerY() in (headingBounds.top - 50)..(headingBounds.bottom + 100))) && node.isVisibleToUser &&
-                    !bounds.isEmpty &&
-                    viewportBounds.contains(bounds.centerX(), bounds.centerY()) &&
-                    bounds.height() > 0
+                node.contentDescription?.toString() == "Open $title collection" && node.isVisibleToUser &&
+                    !bounds.isEmpty && viewportBounds.contains(bounds.centerX(), bounds.centerY())
             }
-            if (target == null) { scrollDown(); false } else {
-                var actionNode: AccessibilityNodeInfo = requireNotNull(target)
-                repeat(8) {
-                    if (actionNode.isClickable && actionNode.isEnabled &&
-                        actionNode.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return@waitFor true
-                    actionNode = actionNode.parent ?: return@repeat
-                }
-                instrumentation.uiAutomation.waitForIdle(750, 5_000)
+            if (target == null) {
+                val x = viewportBounds.left + 20
+                shell("input swipe $x ${viewportBounds.bottom - 100} $x ${viewportBounds.bottom - viewportBounds.height() / 3} 350")
+                settle()
+                false
+            } else {
                 target.refresh()
                 val bounds = Rect().also(target::getBoundsInScreen)
                 shell("input tap ${bounds.centerX()} ${bounds.centerY()}")
-                true
+                settle()
+                visible(title) && visible("Play all stories")
             }
         }
-        waitFor("opened $title collection") { visible(title) && visible("Play all stories") }
     }
     private fun screenshot(name: String) {
         instrumentation.waitForIdleSync()
