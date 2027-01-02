@@ -14,8 +14,9 @@ android {
         applicationId = "com.confluxdata.storyshelf"
         minSdk = 36
         targetSdk = 36
-        versionCode = 16
-        versionName = "0.16"
+        versionCode = providers.environmentVariable("BOOKBUNNY_VERSION_CODE").orNull?.toInt() ?: 18
+        versionName = "0.18"
+        buildConfigField("boolean", "CATALOG_REQUIRED", (System.getenv("BOOKBUNNY_CATALOG_REQUIRED") == "true").toString())
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk {
             abiFilters += if (providers.gradleProperty("ciTranslationCheck").orNull == "true") "x86_64" else "arm64-v8a"
@@ -46,7 +47,9 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
+    sourceSets.getByName("test").resources.srcDir("src/main/assets")
 
     externalNativeBuild {
         cmake {

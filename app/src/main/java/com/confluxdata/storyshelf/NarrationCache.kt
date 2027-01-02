@@ -62,7 +62,7 @@ class NarrationCache(private val context: Context) {
     suspend fun render(stories: List<SavedStory>, progress: suspend (String) -> Unit,
         storyReady: suspend (CachedNarration, Int) -> Unit = { _, _ -> }): List<CachedNarration> = withContext(Dispatchers.IO) {
         renderLock.withLock {
-        require(stories.isNotEmpty() && stories.size <= 30 && stories.all { it.approved && it.complete })
+        require(stories.isNotEmpty() && stories.size <= 64 && stories.all { it.approved && it.complete })
         root.listFiles()?.filter { it.name.startsWith("building-") }?.forEach { it.deleteRecursively() }
         val ready = CompletableDeferred<Int>()
         val tts = withContext(Dispatchers.Main) { TextToSpeech(context) { ready.complete(it) } }

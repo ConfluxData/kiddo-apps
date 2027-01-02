@@ -75,7 +75,12 @@ import androidx.compose.ui.unit.sp
     LaunchedEffect(state.ready, state.library.catalogLanguage) {
         if (state.ready) catalogLanguageTag = state.library.catalogLanguage.tag
     }
-    val changeCatalogLanguage: (StoryLanguage) -> Unit = { catalogLanguageTag = it.tag; family.catalogLanguage(it) }
+    // Render the persisted selection: optimistic tags can be overwritten by an older
+    // queued save when a reader switches languages quickly after saving a collection.
+    val changeCatalogLanguage: (StoryLanguage) -> Unit = { language ->
+        // Also refresh the tag for a no-op saved preference after viewing another edition.
+        family.catalogLanguage(language) { catalogLanguageTag = language.tag }
+    }
     var createTab by rememberSaveable { mutableStateOf("Generate") }
     var profilePicker by remember { mutableStateOf(false) }
     var profileEditor by remember { mutableStateOf(false) }
@@ -376,11 +381,24 @@ import androidx.compose.ui.unit.sp
                     page == "settings" -> {
                         Heading("Settings", "Make $appName comfortable for you")
                         listOf("profiles" to "Profiles & age ranges", "models" to "Free story model", "storage" to "Storage & Google Drive",
-                            "reading" to "Reading appearance", "voice" to "Voice & audio", "credits" to "Premium & credits", "about" to "Help & about").forEach { (route, title) ->
+                            "reading" to "Reading appearance", "voice" to "Voice & audio", "updates" to "App & story updates", "credits" to "Premium & credits", "about" to "Help & about").forEach { (route, title) ->
                             OutlinedButton(onClick = { page = route }, modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp)) {
                                 Text(title, modifier = Modifier.weight(1f)); Text("›")
                             }
                         }
+                    }
+                    page == "updates" -> {
+                        val context = LocalContext.current
+                        var openError by remember { mutableStateOf(false) }
+                        Heading("App & story updates", "Keep your included stories up to date")
+                        Text("App ${BuildConfig.VERSION_NAME} · Build ${BuildConfig.VERSION_CODE}")
+                        Text("Included stories: ${PublisherCatalog.snapshot.version}")
+                        Text("Updates include new stories in a new app version. Your saved stories stay on this phone.")
+                        Text("Private beta · Updates are available only to GitHub accounts with access to our private content repository.")
+                        Text("Open the private updates page to see the newest app build and its story version. Sign in to GitHub in your browser if asked. This app does not automatically check or download private updates.")
+                        Button(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(AppUpdates.PRIVATE_RELEASES_URL))) }.onFailure { openError = true } }) { Text("Open private updates") }
+                        Text("Your browser handles GitHub sign-in. Android asks before installing the new APK. No GitHub credential is stored in BookBunny.", style = MaterialTheme.typography.bodySmall)
+                        if (openError) Text("Couldn't open the browser. Try again when a browser is available.")
                     }
                     page == "models" -> {
                         Heading("Free story model", "Set up once, then create offline")
@@ -441,7 +459,7 @@ import androidx.compose.ui.unit.sp
                         Heading(appName, "Stories to read, listen to and keep together")
                         Text("Explore included stories, read at your own pace or listen to a collection. Create an original adventure with an optional local model, or use Bring your story. Each profile keeps its own bookshelf.")
                         Text("Content checks are limited and do not guarantee that every story is suitable. This is a family prototype.", style = MaterialTheme.typography.bodySmall)
-                        Text("Version 0.16 · Android 16+ · Includes English and Marathi starter editions, plus three longer Ramayana stories in English. Story credits are on each included story. Optional local model powered by llama.cpp and Qwen; model files retain their Apache 2.0 licence.", style = MaterialTheme.typography.bodySmall)
+                        Text("Version ${BuildConfig.VERSION_NAME} · Android 16+ · Included catalog ${PublisherCatalog.snapshot.version}. Story credits are on each included story. Optional local model powered by llama.cpp and Qwen; model files retain their Apache 2.0 licence.", style = MaterialTheme.typography.bodySmall)
                     }
                 }
                 Spacer(Modifier.height(12.dp))

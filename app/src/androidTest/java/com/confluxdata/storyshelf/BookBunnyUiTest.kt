@@ -21,6 +21,7 @@ class BookBunnyUiTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context get() = instrumentation.targetContext
     private fun nodes(): List<AccessibilityNodeInfo> {
+        instrumentation.uiAutomation.clearCache()
         val root = instrumentation.uiAutomation.rootInActiveWindow ?: return emptyList()
         fun walk(node: AccessibilityNodeInfo): List<AccessibilityNodeInfo> = listOf(node) +
             (0 until node.childCount).flatMap { node.getChild(it)?.let(::walk).orEmpty() }
@@ -33,6 +34,11 @@ class BookBunnyUiTest {
             SystemClock.sleep(100)
         }
         screenshot("failure")
+        File(context.filesDir, "bookbunny-ui/failure-tree.txt").writeText(nodes().joinToString("\n") { node ->
+            val bounds = Rect().also(node::getBoundsInScreen)
+            "text=${node.text} description=${node.contentDescription} visible=${node.isVisibleToUser} " +
+                "clickable=${node.isClickable} scrollable=${node.isScrollable} bounds=$bounds actions=${node.actionList}"
+        })
         error("UI timeout: $description. Visible: ${nodes().mapNotNull { it.text }.joinToString(" | ")}")
     }
     private fun visible(text: String) = nodes().any { it.text?.toString() == text }
@@ -41,10 +47,20 @@ class BookBunnyUiTest {
     private fun settle() { instrumentation.waitForIdleSync(); SystemClock.sleep(250) }
     private fun back() { settle(); shell("input keyevent 4"); settle() }
     private fun scrollDown() {
+        // Target the tall vertical viewport, rather than a horizontal story row
+        // under the centre-screen swipe. Short swipes there can be consumed.
+        val viewport = nodes().filter { it.isScrollable && it.isVisibleToUser }
+            .maxByOrNull { node -> Rect().also(node::getBoundsInScreen).height() }
+        if (viewport?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) == true) {
+            // Main-thread idle alone does not wait for accessibility scroll animation.
+            instrumentation.uiAutomation.waitForIdle(750, 5_000)
+            settle()
+            return
+        }
         val bounds = Rect()
         instrumentation.uiAutomation.rootInActiveWindow?.getBoundsInScreen(bounds)
         if (bounds.isEmpty) return
-        val x = bounds.centerX()
+        val x = bounds.left + 20 // Inside the vertical viewport's margin, outside story cards.
         val from = bounds.top + (bounds.height() * .72).toInt()
         val to = bounds.top + (bounds.height() * .60).toInt()
         shell("input swipe $x $from $x $to 900")
@@ -65,6 +81,36 @@ class BookBunnyUiTest {
                 node = node.parent ?: return@waitFor false
             }
             false
+        }
+    }
+    private fun openCollection(title: String) {
+        settle()
+        // Offscreen Compose nodes can acknowledge ACTION_CLICK without navigation.
+        // Use fresh semantic bounds and a real touch; success means the page opened.
+        waitFor("opened $title collection") {
+            val current = nodes()
+            if (current.any { it.text?.toString() == title } && current.any { it.text?.toString() == "Play all stories" }) return@waitFor true
+            val viewportBounds = current.filter { it.isScrollable && it.isVisibleToUser }
+                .map { node -> Rect().also(node::getBoundsInScreen) }.maxByOrNull { it.height() }
+                ?: Rect().also { instrumentation.uiAutomation.rootInActiveWindow?.getBoundsInScreen(it) }
+            val target = current.firstOrNull { node ->
+                val bounds = Rect().also(node::getBoundsInScreen)
+                node.contentDescription?.toString() == "Open $title collection" && node.isVisibleToUser &&
+                    !bounds.isEmpty && viewportBounds.contains(bounds.centerX(), bounds.centerY())
+            }
+            if (target == null) {
+                val x = viewportBounds.left + 20
+                shell("input swipe $x ${viewportBounds.bottom - 100} $x ${viewportBounds.bottom - viewportBounds.height() / 3} 350")
+                instrumentation.uiAutomation.waitForIdle(500, 3_000)
+                settle()
+                false
+            } else {
+                target.refresh()
+                val bounds = Rect().also(target::getBoundsInScreen)
+                shell("input tap ${bounds.centerX()} ${bounds.centerY()}")
+                settle()
+                visible(title) && visible("Play all stories")
+            }
         }
     }
     private fun screenshot(name: String) {
@@ -96,7 +142,7 @@ class BookBunnyUiTest {
         activity = launch()
         waitFor("profile library") { visible("Hello, Fictional Mira") }
         screenshot("02-bookshelf")
-        click("Open Ramayana collection")
+        openCollection("Ramayana")
         reveal("Play all stories")
         screenshot("03-collection")
         click("1. Rama and the Great Bow")
@@ -162,6 +208,57 @@ class BookBunnyUiTest {
             assertEquals(30, LibraryStore(context).read().stories.single().position)
         } finally { executor.shutdownNow() }
     }
+    @Test(timeout = 180_000) fun privateUpdatesPageShowsInstalledVersionsWithoutNetwork() {
+        assertNull(context.getSystemService(ConnectivityManager::class.java).activeNetwork)
+        val library = FamilyLibrary().saveProfile(null, "Fictional Mira", 0, 6, 10)
+        LibraryStore(context).write(library)
+        val activity = launch()
+        waitFor("reader profile") { visible("Hello, Fictional Mira") }
+        click("Settings")
+        click("App & story updates")
+        waitFor("private update page") { visible("Open private updates") && visible("Included stories: ${PublisherCatalog.snapshot.version}") }
+        screenshot("16-private-updates")
+        assertEquals(library, LibraryStore(context).read())
+        assertNull(context.getSystemService(ConnectivityManager::class.java).activeNetwork)
+        finish(activity)
+    }
+    @Test(timeout = 180_000) fun privateRamayanaSeriesSavesAndReadsOfflineInMarathi() {
+        org.junit.Assume.assumeTrue(PublisherCatalog.currentStories.isNotEmpty())
+        assertNull("The UI check must run offline", context.getSystemService(ConnectivityManager::class.java).activeNetwork)
+        shell("wm size 820x1800")
+        var library = FamilyLibrary().saveProfile(null, "Fictional Mira", 0, 5, 10)
+        val profile = library.profiles.single().id
+        library = BundledCatalog.saveCollection(library, profile, "ramayana", StoryLanguage.MARATHI)
+            .copy(catalogLanguage = StoryLanguage.MARATHI)
+        val old = library.stories.toList()
+        LibraryStore(context).write(library)
+        val activity = launch()
+        waitFor("Marathi bookshelf") { visible("Hello, Fictional Mira") }
+        openCollection("Ramayana · 21 stories")
+        reveal("Save collection")
+        screenshot("13-marathi-series")
+        click("Save collection")
+        waitFor("all 21 saved") { LibraryStore(context).read().stories.count { it.catalogId?.startsWith("publisher-") == true } == 21 }
+        click("English")
+        waitFor("explicit Marathi-only collection") { visible("These stories are currently available in Marathi only. Choose Marathi above to read or listen.") }
+        click("मराठी")
+        waitFor("confirmed Marathi selection") {
+            LibraryStore(context).read().catalogLanguage == StoryLanguage.MARATHI &&
+                visible("21 for this profile · ${StoryLanguage.MARATHI.label}")
+        }
+        val first = PublisherCatalog.currentStories.first()
+        click("1. ${first.edition(StoryLanguage.MARATHI).title}")
+        reveal("Read story")
+        click("Read story")
+        waitFor("Marathi reader") { visible(first.edition(StoryLanguage.MARATHI).title) && visible("Next page") }
+        screenshot("14-marathi-series-reader")
+        click("Next page")
+        waitFor("Marathi saved progress") { LibraryStore(context).read().stories.any { it.catalogId == first.id && it.position > 0 } }
+        val saved = LibraryStore(context).read()
+        old.forEach { story -> assertEquals(story, saved.stories.first { it.id == story.id }) }
+        assertTrue(saved.stories.filter { it.catalogId?.startsWith("publisher-") == true }.all { it.language == StoryLanguage.MARATHI })
+        finish(activity)
+    }
     @Test(timeout = 180_000) fun longRamayanaPilotsAreReadableAndExplicitlyEnglishOnly() {
         assertNull("The UI check must run offline", context.getSystemService(ConnectivityManager::class.java).activeNetwork)
         shell("wm size 820x1800")
@@ -173,7 +270,7 @@ class BookBunnyUiTest {
         LibraryStore(context).write(library)
         val activity = launch()
         waitFor("long Ramayana collection") { visible("Hello, Fictional Mira") }
-        click("Open Ramayana · Longer stories collection")
+        openCollection("Ramayana · Longer stories")
         reveal("Play all stories")
         screenshot("10-long-collection")
         click("मराठी")

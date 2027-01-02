@@ -4,13 +4,14 @@ import java.util.UUID
 
 data class CatalogEdition(val title: String, val text: String)
 data class CatalogStory(val id: String, val art: String, val minimumAge: Int, val credit: String,
-    val sourceUrl: String?, val english: CatalogEdition, val marathi: CatalogEdition?,
-    val contentNote: String? = null, val estimatedMinutes: IntRange? = null) {
-    fun supports(language: StoryLanguage) = language == StoryLanguage.ENGLISH || (language == StoryLanguage.MARATHI && marathi != null)
+    val sourceUrl: String?, val english: CatalogEdition?, val marathi: CatalogEdition?,
+    val contentNote: String? = null, val estimatedMinutes: IntRange? = null,
+    val hindi: CatalogEdition? = null, val maximumAge: Int = 17) {
+    fun supports(language: StoryLanguage) = (language == StoryLanguage.ENGLISH && english != null) || (language == StoryLanguage.MARATHI && marathi != null) || (language == StoryLanguage.HINDI && hindi != null)
     fun edition(language: StoryLanguage): CatalogEdition = when (language) {
-        StoryLanguage.ENGLISH -> english
+        StoryLanguage.ENGLISH -> requireNotNull(english) { "This story is available in Marathi only." }
         StoryLanguage.MARATHI -> requireNotNull(marathi) { "This story is available in English only." }
-        else -> error("This collection is available in English and Marathi.")
+        StoryLanguage.HINDI -> requireNotNull(hindi) { "This story is not available in Hindi." }
     }
     fun available(profile: ChildProfile?, language: StoryLanguage = StoryLanguage.ENGLISH) = supports(language) &&
         (profile == null || (profile.ageFrom ?: 0) >= minimumAge)
@@ -20,13 +21,14 @@ data class CatalogCollection(val id: String, val title: String, val subtitle: St
 
 /** Bundled text only: never downloads content, opens a URL or invokes a model. Edition 1 is immutable. */
 object BundledCatalog {
-    val languages = listOf(StoryLanguage.ENGLISH, StoryLanguage.MARATHI)
+    val languages by lazy { listOf(StoryLanguage.ENGLISH, StoryLanguage.MARATHI) +
+        if (PublisherCatalog.stories.any { it.supports(StoryLanguage.HINDI) }) listOf(StoryLanguage.HINDI) else emptyList() }
     fun shelfLanguage(tag: String, preferred: StoryLanguage) = languages.firstOrNull { it.tag == tag }
         ?: preferred.takeIf { it in languages } ?: StoryLanguage.ENGLISH
     private const val RAMA = "Original BookBunny adaptation (2026), based on Valmiki's Ramayana, R. T. H. Griffith translation (1870–1874). A gentle abridgment; traditions have other versions."
     private const val MAHA = "Original BookBunny adaptation (2026), based on the Mahabharata, Kisari Mohan Ganguli translation (1883–1896), Volume 1. A gentle abridgment; traditions have other versions."
     private const val FABLE = "Original BookBunny adaptation (2026), based on Aesop's fables, George Fyler Townsend translation (1867)."
-    val stories = listOf(
+    private val starterStories = listOf(
         CatalogStory("rama-bow", "ramayana", 5, RAMA, "https://www.gutenberg.org/ebooks/24869",
             CatalogEdition("Rama and the Great Bow", """
                 In Mithila, a great bow rested in a long chest. Visitors had come to see whether anyone could lift it. Rama arrived with his brother Lakshmana and their teacher, Vishvamitra.
@@ -309,15 +311,19 @@ object BundledCatalog {
 
                 मग दोघी मिळून घरी जातात. त्यांच्या पायांवरून पाणी टपकते. टप, टप!
             """.trimIndent())),
-    ) + RamayanaPilots.stories
-    val collections = listOf(
+    ) + RamayanaPilots.stories + PublisherRamayanaSeries.stories
+    val stories by lazy { (starterStories + PublisherCatalog.stories).distinctBy { it.id } }
+    val featuredStories by lazy { (starterStories + PublisherCatalog.currentStories).distinctBy { it.id } }
+    val collections by lazy { (PublisherCatalog.snapshot.collections + (if (PublisherRamayanaSeries.stories.isEmpty()) emptyList() else listOf(
+        CatalogCollection("ramayana-series-v1", "Ramayana · 21 stories", "The reviewed Marathi series · Read or listen in order", "ramayana", PublisherRamayanaSeries.stories.map { it.id })
+    )) + listOf(
         CatalogCollection("ramayana-long-v1", "Ramayana · Longer stories", "Three English adventures · about 4–5 minutes each", "ramayana", RamayanaPilots.stories.map { it.id }),
         CatalogCollection("ramayana", "Ramayana", "Journeys, friendship and coming home", "ramayana", listOf("rama-bow", "hanuman-leap", "rama-home")),
         CatalogCollection("mahabharata", "Mahabharata", "Small lessons from a great epic", "mahabharata", listOf("maha-aim", "maha-bhima")),
         CatalogCollection("hanuman", "Hanuman", "A strong friend with a caring heart", "hanuman", listOf("hanuman-leap", "maha-bhima")),
         CatalogCollection("ganapati", "Ganapati", "A little pause. A wonderful idea.", "ganapati", listOf("ganapati-world")),
         CatalogCollection("animals", "Animal tales", "Little friends, big discoveries", "crow", listOf("little-rabbit", "little-duck", "fable-crow", "fable-race")),
-    )
+    )).distinctBy { it.id } }
     fun story(id: String) = stories.first { it.id == id }
     fun collection(id: String) = collections.first { it.id == id }
     fun available(collection: CatalogCollection, profile: ChildProfile?, language: StoryLanguage = StoryLanguage.ENGLISH) =
@@ -360,15 +366,15 @@ object BundledCatalog {
     }
     fun saveCollection(library: FamilyLibrary, profile: String, collectionId: String, language: StoryLanguage): FamilyLibrary {
         val child = library.profiles.first { it.id == profile }
-        val ids = if (collectionId == "radio") stories.filter { it.available(child, language) }.map { it.id }
-            else available(collection(collectionId), child, language).map { it.id }
+        val ids = (if (collectionId == "radio") featuredStories.filter { it.available(child, language) }.map { it.id }
+            else available(collection(collectionId), child, language).map { it.id }).take(64)
         val next = save(library, profile, ids, language)
         val groupId = groupId(profile, collectionId, language)
         val old = next.groups.firstOrNull { it.id == groupId }
         val entries = ids.map { StoryEntry(stableId("entry/$groupId/$it"), story(it).savedId(profile, language)) }
-        val allIds = if (collectionId == "radio") stories.map { it.id } else collection(collectionId).storyIds
+        val allIds = if (collectionId == "radio") (featuredStories + stories).distinctBy { it.id }.map { it.id } else collection(collectionId).storyIds
         val canonical = allIds.map { StoryEntry(stableId("entry/$groupId/$it"), story(it).savedId(profile, language)) }
-        val title = if (collectionId == "radio") "Story Radio · ${language.label}" else "${collection(collectionId).title} · ${language.label}"
+        val title = old?.title ?: if (collectionId == "radio") "Story Radio · ${language.label}" else "${collection(collectionId).title} · ${language.label}"
         require(old == null || (old.profileId == profile && old.kind == GroupKind.COLLECTION && old.title == title &&
             old.entries == canonical.filter { it in old.entries })) {
             "This saved collection differs from the included edition. Your copy is preserved. Remove its saved collection before saving the included order again; its stories stay on your shelf."

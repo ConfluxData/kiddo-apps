@@ -34,6 +34,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if ((application as BookBunnyApplication).catalogLoadFailed) {
+            setContent { MaterialTheme { Text("Included stories could not be opened. Your saved library is unchanged. Install a verified BookBunny update.") } }
+            return
+        }
         enableEdgeToEdge()
         setContent {
             val state by lab.state.collectAsState()
