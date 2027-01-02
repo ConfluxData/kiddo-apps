@@ -24,6 +24,9 @@ for attempt in $(seq 1 120); do
     sleep 2
 done
 if [[ "$booted" != true ]]; then cat "$RUNNER_TEMP/bookbunny-ui-emulator.log"; exit 1; fi
+# sys.boot_completed is set before the first-boot launcher/System UI work settles.
+# Resizing during that work can leave an OS ANR dialog over every app test.
+sleep 20
 "$adb" shell input keyevent 82
 "$adb" shell wm size 820x1800
 "$adb" shell wm density 320
@@ -33,11 +36,14 @@ if [[ "$booted" != true ]]; then cat "$RUNNER_TEMP/bookbunny-ui-emulator.log"; e
 "$adb" shell cmd connectivity airplane-mode enable
 "$adb" shell svc wifi disable
 "$adb" shell svc data disable
+sleep 10
 result=0
 ./gradlew --no-daemon --console=plain -PciTranslationCheck=true \
   -Pandroid.testInstrumentationRunnerArguments.class=com.confluxdata.storyshelf.BookBunnyUiTest \
   -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true connectedDebugAndroidTest || result=$?
 mkdir -p ui-evidence
+"$adb" logcat -d -v threadtime > ui-evidence/logcat.txt || true
+"$adb" shell dumpsys activity lastanr > ui-evidence/last-anr.txt || true
 "$adb" exec-out run-as com.confluxdata.storyshelf tar -cf - -C files bookbunny-ui > ui-evidence/screens.tar || true
 if [[ -s ui-evidence/screens.tar ]]; then tar -xf ui-evidence/screens.tar -C ui-evidence; fi
 exit "$result"
