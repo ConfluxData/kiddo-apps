@@ -95,10 +95,11 @@ class BookBunnyUiTest {
             val headingBounds = Rect().also { heading?.getBoundsInScreen(it) }
             val target = current.firstOrNull { node ->
                 val bounds = Rect().also(node::getBoundsInScreen)
-                node.text?.toString() == "See all ›" && node.isVisibleToUser &&
-                    !headingBounds.isEmpty && !bounds.isEmpty &&
+                (node.contentDescription?.toString() == "Open $title collection" ||
+                    (node.text?.toString() == "See all ›" && !headingBounds.isEmpty && bounds.centerY() in (headingBounds.top - 50)..(headingBounds.bottom + 100))) && node.isVisibleToUser &&
+                    !bounds.isEmpty &&
                     viewportBounds.contains(bounds.centerX(), bounds.centerY()) &&
-                    bounds.centerY() in (headingBounds.top - 50)..(headingBounds.bottom + 100)
+                    bounds.height() > 0
             }
             if (target == null) { scrollDown(); false } else {
                 var actionNode: AccessibilityNodeInfo = requireNotNull(target)
@@ -210,6 +211,20 @@ class BookBunnyUiTest {
             writer.get(20, java.util.concurrent.TimeUnit.SECONDS)
             assertEquals(30, LibraryStore(context).read().stories.single().position)
         } finally { executor.shutdownNow() }
+    }
+    @Test(timeout = 180_000) fun privateUpdatesPageShowsInstalledVersionsWithoutNetwork() {
+        assertNull(context.getSystemService(ConnectivityManager::class.java).activeNetwork)
+        val library = FamilyLibrary().saveProfile(null, "Fictional Mira", 0, 6, 10)
+        LibraryStore(context).write(library)
+        val activity = launch()
+        waitFor("reader profile") { visible("Hello, Fictional Mira") }
+        click("Settings")
+        click("App & story updates")
+        waitFor("private update page") { visible("Open private updates") && visible("Included stories: ${PublisherCatalog.snapshot.version}") }
+        screenshot("16-private-updates")
+        assertEquals(library, LibraryStore(context).read())
+        assertNull(context.getSystemService(ConnectivityManager::class.java).activeNetwork)
+        finish(activity)
     }
     @Test(timeout = 180_000) fun privateRamayanaSeriesSavesAndReadsOfflineInMarathi() {
         org.junit.Assume.assumeTrue(PublisherCatalog.currentStories.isNotEmpty())

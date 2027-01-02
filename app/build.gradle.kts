@@ -17,7 +17,6 @@ android {
         versionCode = providers.environmentVariable("BOOKBUNNY_VERSION_CODE").orNull?.toInt() ?: 18
         versionName = "0.18"
         buildConfigField("boolean", "CATALOG_REQUIRED", (System.getenv("BOOKBUNNY_CATALOG_REQUIRED") == "true").toString())
-        buildConfigField("String", "UPDATE_MANIFEST_URL", "\"https://raw.githubusercontent.com/ConfluxData/kiddo-apps/master/updates/latest.json\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk {
             abiFilters += if (providers.gradleProperty("ciTranslationCheck").orNull == "true") "x86_64" else "arm64-v8a"

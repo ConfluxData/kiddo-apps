@@ -21,8 +21,8 @@ data class CatalogCollection(val id: String, val title: String, val subtitle: St
 
 /** Bundled text only: never downloads content, opens a URL or invokes a model. Edition 1 is immutable. */
 object BundledCatalog {
-    val languages get() = listOf(StoryLanguage.ENGLISH, StoryLanguage.MARATHI) +
-        if (PublisherCatalog.stories.any { it.supports(StoryLanguage.HINDI) }) listOf(StoryLanguage.HINDI) else emptyList()
+    val languages by lazy { listOf(StoryLanguage.ENGLISH, StoryLanguage.MARATHI) +
+        if (PublisherCatalog.stories.any { it.supports(StoryLanguage.HINDI) }) listOf(StoryLanguage.HINDI) else emptyList() }
     fun shelfLanguage(tag: String, preferred: StoryLanguage) = languages.firstOrNull { it.tag == tag }
         ?: preferred.takeIf { it in languages } ?: StoryLanguage.ENGLISH
     private const val RAMA = "Original BookBunny adaptation (2026), based on Valmiki's Ramayana, R. T. H. Griffith translation (1870–1874). A gentle abridgment; traditions have other versions."
@@ -312,9 +312,9 @@ object BundledCatalog {
                 मग दोघी मिळून घरी जातात. त्यांच्या पायांवरून पाणी टपकते. टप, टप!
             """.trimIndent())),
     ) + RamayanaPilots.stories + PublisherRamayanaSeries.stories
-    val stories get() = (starterStories + PublisherCatalog.stories).distinctBy { it.id }
-    val featuredStories get() = (starterStories + PublisherCatalog.currentStories).distinctBy { it.id }
-    val collections get() = (PublisherCatalog.snapshot.collections + (if (PublisherRamayanaSeries.stories.isEmpty()) emptyList() else listOf(
+    val stories by lazy { (starterStories + PublisherCatalog.stories).distinctBy { it.id } }
+    val featuredStories by lazy { (starterStories + PublisherCatalog.currentStories).distinctBy { it.id } }
+    val collections by lazy { (PublisherCatalog.snapshot.collections + (if (PublisherRamayanaSeries.stories.isEmpty()) emptyList() else listOf(
         CatalogCollection("ramayana-series-v1", "Ramayana · 21 stories", "The reviewed Marathi series · Read or listen in order", "ramayana", PublisherRamayanaSeries.stories.map { it.id })
     )) + listOf(
         CatalogCollection("ramayana-long-v1", "Ramayana · Longer stories", "Three English adventures · about 4–5 minutes each", "ramayana", RamayanaPilots.stories.map { it.id }),
@@ -323,7 +323,7 @@ object BundledCatalog {
         CatalogCollection("hanuman", "Hanuman", "A strong friend with a caring heart", "hanuman", listOf("hanuman-leap", "maha-bhima")),
         CatalogCollection("ganapati", "Ganapati", "A little pause. A wonderful idea.", "ganapati", listOf("ganapati-world")),
         CatalogCollection("animals", "Animal tales", "Little friends, big discoveries", "crow", listOf("little-rabbit", "little-duck", "fable-crow", "fable-race")),
-    )).distinctBy { it.id }
+    )).distinctBy { it.id } }
     fun story(id: String) = stories.first { it.id == id }
     fun collection(id: String) = collections.first { it.id == id }
     fun available(collection: CatalogCollection, profile: ChildProfile?, language: StoryLanguage = StoryLanguage.ENGLISH) =

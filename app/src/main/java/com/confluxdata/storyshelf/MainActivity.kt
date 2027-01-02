@@ -31,7 +31,6 @@ class MainActivity : ComponentActivity() {
     private val family by lazy { ViewModelProvider(this)[FamilyViewModel::class.java] }
     private val narration by lazy { ViewModelProvider(this)[NarrationViewModel::class.java] }
     private val drive by lazy { ViewModelProvider(this)[DriveViewModel::class.java] }
-    private val updates by lazy { ViewModelProvider(this)[AppUpdates::class.java] }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -48,7 +47,7 @@ class MainActivity : ComponentActivity() {
                 else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 onDispose { window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
             }
-            FamilyApp(family, lab, narration, drive, updates)
+            FamilyApp(family, lab, narration, drive)
         }
     }
 

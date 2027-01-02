@@ -12,7 +12,7 @@
 
 ## Product scope
 
-- 2027-01-02: user authorized versioned private GitHub catalog ZIP consumption in CI, generic offline APK assets, separate app/content versions and update discovery. Keep credentials only in private CI; exact versions/digests and old revision IDs/progress must survive upgrades. Update checks are explicit or opted-in, bounded and library-free. No automatic APK install, local Android tooling or public manuscript commit. Public APK distribution is a separate pending user choice; no public APK upload until decided. See `docs/catalog-apk-updates.md`.
+- 2027-01-02: user authorized versioned private GitHub catalog ZIP consumption in CI, generic offline APK assets, separate app/content versions and update discovery, then chose to keep APKs private. Keep credentials only in private CI; exact versions/digests and old revision IDs/progress must survive upgrades. Settings opens the private GitHub Releases page in the browser; no in-app authenticated polling or public version file/APK upload. No silent APK install, local Android tooling or public manuscript commit. See `docs/catalog-apk-updates.md`.
 
 - v0.17 user-authorized temporary APK bundling of 21 reviewed Marathi Ramayana stories (ages 5–10), using private content-repo GitHub CI injection. Public source contains only a generic converter/empty placeholder; never commit private manuscripts or generated Kotlin text here. Retain all old editions/IDs, exact language/profile checks, stable signing and personal data. Larger built-in queues are bounded to 64 while personal playlists stay at 30. `docs/ramayana-series-apk.md` records scope; actual phone narration/install remain NOT RUN until tested.
 

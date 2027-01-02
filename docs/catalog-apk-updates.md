@@ -31,37 +31,29 @@ App version and content version are independent. v0.18 source defaults to versio
 private CI assigns1000+workflow run number for monotonically increasing update builds.
 Stable signing/package identity is retained. The source ref is separately pinned by
 private CI configuration; “latest content” never means executing code from a package.
-If public installed-version metadata exists, CI can skip an unchanged catalog/code
+CI reads prior private APK release metadata, can skip an unchanged catalog/code
 pair and refuses a non-increasing APK versionCode. Manual builds may force a new
 APK for app code changes without changing content.
 
-Settings → **App & story updates** shows app/build/catalog versions, a manual check
-and an off-by-default “Check when app opens” setting. After opt-in, successful checks
-are limited to once per24h when the app opens. It fetches only an8KiB public JSON
-file at `https://raw.githubusercontent.com/ConfluxData/kiddo-apps/master/updates/latest.json`.
-No profiles, prompts, saved stories, Drive data or app tokens are sent. The host sees
-the network address; the screen discloses that. Timeouts/invalid data/offline use
-leave reading available. A404 means no listed release yet. Requests do not follow
-redirects. Only a newer app build, correct package and a fixed HTTPS GitHub release
-page in this repository are accepted. The button opens the browser; Android/user
-installation approval is retained, no install permission or silent updater is added.
-The library, model and Drive workflows do not trigger update downloads.
+Deepak chose to keep APKs private on2027-01-02. Settings → **App & story updates**
+shows installed app/build/catalog versions and **Open private updates**. It opens
+`https://github.com/ConfluxData/bookbunny-content/releases` in the browser. Users
+must sign in to a GitHub account with repository access. The app itself does not
+poll private GitHub, store a repository token, send a library or download/install
+APKs. No public version file is hosted. Reading works offline. Existingv0.17 users
+must manually install the first new build once to get this Settings entry.
 
-Public metadata shape (no real release implied):
-
-```json
-{"schemaVersion":1,"packageName":"com.confluxdata.storyshelf","versionCode":1018,
- "versionName":"0.18","catalogVersion":"2027.01.1",
- "downloadUrl":"https://github.com/ConfluxData/kiddo-apps/releases/tag/bookbunny-v0.18-1018",
- "apkSha256":"<64 lowercase hexadecimal characters>","androidCommit":"<exact source SHA>"}
-```
-
-Publishing APKs/update metadata requires the selected distribution destination.
-The user was asked whether to use public GitHub APK releases, keep downloads
-private, or use Google Play later. Do not publish private-content APKs publicly
-before that choice. A GitHub version file alone cannot make private APK downloads
-available to ordinary users. Until a distribution is configured the app simply
-reports that no newer version is listed.
+After full build/JVM/lint/native checks, private CI creates an immutable private
+`bookbunny-v0.18-<versionCode>` release with the APK, checksum, licence, signer and
+private `latest.json` metadata. Assets are uploaded as a draft, downloaded and
+verified before publishing. Only the owning private repository's ephemeral token
+is needed; no cross-repository write secret or new service. APK release names show
+both app build and content version. Source/content tags coexist in the same private
+repo; “latest catalog” filters to published production `catalog-*` tags only.
+Monthly/manual content publication can chain the APK build; unchanged private APK
+source/catalog metadata can skip an automatic build. This is a private-beta update
+page, not automatic update notifications for arbitrary families. Wider distribution
+requires a separately chosen authenticated delivery or store approach.
 
 Run Python importer tests locally; Android Gradle, JVM/lint/emulator checks only
 in GitHub Actions. Final build/source/artifact/phone evidence is recorded separately.
