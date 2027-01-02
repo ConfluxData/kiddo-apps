@@ -101,6 +101,7 @@ class BookBunnyUiTest {
             if (target == null) {
                 val x = viewportBounds.left + 20
                 shell("input swipe $x ${viewportBounds.bottom - 100} $x ${viewportBounds.bottom - viewportBounds.height() / 3} 350")
+                instrumentation.uiAutomation.waitForIdle(500, 3_000)
                 settle()
                 false
             } else {
